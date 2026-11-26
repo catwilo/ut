@@ -36,6 +36,7 @@ _distribute_remote_cmd() {
     _drc_repo="$1" _drc_install="$2"
 
     printf 'set -e\n'
+    printf 'export PATH="$HOME/.local/bin:$PATH"\n'
     printf 'rpath="$(ut path %s 2>/dev/null || true)"\n' "$_drc_repo"
     printf 'if [ -z "$rpath" ] || [ ! -d "$rpath/.git" ]; then\n'
     printf '    ut install %s\n' "$_drc_repo"
