@@ -70,4 +70,4 @@ nya	tool	node orchestrator: fan-out, exec, transfer, clip across nodes	active	ca
 kura	tool util net infra core	gestor distribuido de archivos content-addressed	active	catwilo	
 biblioteca-plan-estrategico	docs,rpx-report	Plan estrategico de la biblioteca municipal - Villanueva	active	catwilo	
 cuenta-cobro-fuvoc-2026-09	docs,rpx-report	Cuenta de cobro FUVOC-2026-09-17	active	catwilo	
-pty	tool,cli	captura de comandos bajo pty con historial por hash	active	catwilo	/data/data/com.termux/files/home/unix-toolkit-tools/pty
+pty	tool,cli,core	captura de comandos bajo pty con historial por hash	active	catwilo	/data/data/com.termux/files/home/unix-toolkit-tools/pty
