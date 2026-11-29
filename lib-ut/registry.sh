@@ -60,12 +60,68 @@ repo_url() {
     printf 'git@github.com:%s/%s.git\n' "$_ru_owner" "$_ru_repo"
 }
 
+# _spec_parse <arg> -- classify a clone argument.
+#   owner/repo -> "spec\t<owner>\t<repo>"
+#   anything else -> "name\t\t<arg>"   (registered repo or tag, resolved later)
+# Rejects absolute paths and ~ because they are not GitHub identifiers.
+_spec_parse() {
+    _sp_arg="${1:-}"
+    case "$_sp_arg" in
+        /*|~*) err "_spec_parse: not a GitHub spec: $_sp_arg"; return 1 ;;
+    esac
+    case "$_sp_arg" in
+        */*)
+            _sp_owner="${_sp_arg%%/*}"
+            _sp_name="${_sp_arg#*/}"
+            if [ -z "$_sp_owner" ] || [ -z "$_sp_name" ] || [ "${_sp_name#*/}" != "$_sp_name" ]; then
+                err "_spec_parse: expected owner/repo, got: $_sp_arg"; return 1
+            fi
+            printf 'spec\t%s\t%s\n' "$_sp_owner" "$_sp_name"
+            ;;
+        *)
+            printf 'name\t\t%s\n' "$_sp_arg"
+            ;;
+    esac
+}
+
+# _spec_url <kind> <owner> <name> -- clone URL for a spec or a name.
+_spec_url() {
+    _su_kind="$1" _su_owner="$2" _su_name="$3"
+    if [ "$_su_kind" = "spec" ]; then
+        printf 'git@github.com:%s/%s.git\n' "$_su_owner" "$_su_name"
+    else
+        repo_url "$_su_name"
+    fi
+}
+
+# _spec_dir <kind> <owner> <name> -- on-disk path for a spec or a name.
+_spec_dir() {
+    _sd_kind="$1" _sd_owner="$2" _sd_name="$3"
+    if [ "$_sd_kind" = "spec" ]; then
+        printf '%s/%s\n' "$DST" "$_sd_name"
+    else
+        repo_dir "$_sd_name"
+    fi
+}
+
 cmd_add() {
-    # ut add <repo> <tags> <description> [owner]
-    # owner defaults to $GITHUB_USER (own repo). For a shared/foreign repo,
-    # pass the GitHub owner explicitly so repo_url can resolve the clone URL.
-    _repo="${1:-}"; _tags="${2:-}"; _desc="${3:-}"; _owner="${4:-$GITHUB_USER}"
-    [ -z "$_repo" ] || [ -z "$_tags" ] || [ -z "$_desc" ] && die "usage: ut add <repo> <tags> <description> [owner]"
+    # ut add <repo|owner/repo> <tags> <description> [owner]
+    # The name may carry its owner as "owner/repo"; the owner is then
+    # taken from the slash and the fourth positional is ignored. The
+    # legacy "ut add <repo> <tags> <desc> [owner]" form still works.
+    _arg="${1:-}"; _tags="${2:-}"; _desc="${3:-}"; _owner="${4:-}"
+    [ -z "$_arg" ] || [ -z "$_tags" ] || [ -z "$_desc" ] && die "usage: ut add <repo|owner/repo> <tags> <description> [owner]"
+    case "$_arg" in
+        */*)
+            _repo="${_arg#*/}"
+            _owner="${_arg%%/*}"
+            [ -z "$_repo" ] || [ -z "$_owner" ] && die "ut add: expected owner/repo, got: $_arg"
+            ;;
+        *)
+            _repo="$_arg"
+            _owner="${_owner:-$GITHUB_USER}"
+            ;;
+    esac
     grep -q "^$_repo	" "$TSV" && die "$_repo already in repos.tsv"
     printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$_repo" "$_tags" "$_desc" "active" "$_owner" "" >> "$TSV"
     ok "added: $_repo [$_tags] owner=$_owner"

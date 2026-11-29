@@ -187,39 +187,19 @@ cmd_run() {
     done
 }
 
-cmd_clone() {
-    gh auth status >/dev/null 2>&1 || die "gh not authenticated — run: gh auth login"
-    mkdir -p "$DST"
-    errors=0
-    _clone_list() {
-        if [ "$#" -eq 0 ]; then
-            repos_for_target ""
-        elif [ "$#" -eq 1 ]; then
-            repos_for_target "$1"
-        else
-            for _a in "$@"; do repos_for_target "$_a"; done
-        fi
-    }
-    # Fan-out paralelo (mismo patron que cmd_fetch/cmd_sync): la lista
-    # lleva repo<TAB>target<TAB>url por linea. Solo se clonan los que
-    # aun no existen en disco; los ya clonados se reportan como skip en
-    # el padre, despues del fan-out, sin gastar un worker.
-    export TSV GITHUB_USER
-    _pairs=$( _clone_list "$@" | while IFS= read -r _r; do
-        [ -z "$_r" ] && continue
-        _t="$(repo_dir "$_r")"
-        if [ -e "$_t/.git" ]; then
-            printf 'skip\t%s\t%s\n' "$_r" "$_t"
-        else
-            printf 'clone\t%s\t%s\t%s\n' "$_r" "$_t" "$(repo_url "$_r")"
-        fi
-    done )
+# _clone_run <pairs> -- clone every line of <pairs> in parallel.
+# Each line is: skip<TAB><repo><TAB><path> or clone<TAB><repo><TAB><path><TAB><url>.
+# Existing clones are reported as skip without spending a worker.
+# Exits non-zero if any clone failed.
+_clone_run() {
+    _cr_pairs="${1:-}"
+    [ -z "$_cr_pairs" ] && return 0
     _outfile=$(mktemp "${TMPDIR:-/tmp}/ut-clone-out.XXXXXX")
     _err_dir=$(mktemp -d "${TMPDIR:-/tmp}/ut-clone-err.XXXXXX")
     export _err_dir
-    _clone_pairs=$(printf '%s\n' "$_pairs" | awk -F'\t' '$1=="clone"')
-    if [ -n "$_clone_pairs" ]; then
-        printf '%s\n' "$_clone_pairs" | xargs -P 8 -d '\n' -I{} sh -c '
+    _clone_lines=$(printf '%s\n' "$_cr_pairs" | awk -F'\t' '$1=="clone"')
+    if [ -n "$_clone_lines" ]; then
+        printf '%s\n' "$_clone_lines" | xargs -P 8 -d '\n' -I{} sh -c '
             _rest="${1#*	}"
             _r="${_rest%%	*}"
             _rest="${_rest#*	}"
@@ -231,6 +211,7 @@ cmd_clone() {
                 printf "fail\\t%s\\n" "$_r"
             fi' _ {} > "$_outfile"
     fi
+    _errors=0
     while IFS=$'\t' read -r _kind _r _rest; do
         case "$_kind" in
             skip)  info "$_r — already cloned, skipping" ;;
@@ -238,39 +219,84 @@ cmd_clone() {
             fail)
                 err "$_r — clone failed"
                 [ -s "$_err_dir/$_r.log" ] && sed "s/^/    /" "$_err_dir/$_r.log" >&2
-                errors=$((errors+1))
+                _errors=$((_errors+1))
                 ;;
         esac
-    done < <(printf '%s\n' "$_pairs" | awk -F'\t' '$1=="skip"'; cat "$_outfile")
+    done < <(printf '%s\n' "$_cr_pairs" | awk -F'\t' '$1=="skip"'; cat "$_outfile")
     rm -f "$_outfile"; rm -rf "$_err_dir"
-    if [ "$errors" -ne 0 ]; then
-        err "$errors repo(s) failed"; exit 1
+    [ "$_errors" -eq 0 ]
+}
+
+# _clone_batch <args...> -- build pairs for the batch mode (registered
+# repos, tags, --all, comma lists, empty = touched). No argument here
+# may contain a slash: that is the explicit mode, handled by _clone_specs.
+_clone_batch() {
+    _cb_list() {
+        if [ "$#" -eq 0 ]; then
+            repos_for_target ""
+        else
+            for _a in "$@"; do repos_for_target "$_a"; done
+        fi
+    }
+    _cb_list "$@" | while IFS= read -r _r; do
+        [ -z "$_r" ] && continue
+        _t="$(repo_dir "$_r")"
+        if [ -e "$_t/.git" ]; then
+            printf 'skip\t%s\t%s\n' "$_r" "$_t"
+        else
+            printf 'clone\t%s\t%s\t%s\n' "$_r" "$_t" "$(repo_url "$_r")"
+        fi
+    done
+}
+
+# _clone_specs <owner/repo...> -- build pairs for explicit GitHub specs.
+# Each spec clones to $DST/<repo>; the owner only affects the URL.
+_clone_specs() {
+    for _arg in "$@"; do
+        _parsed="$(_spec_parse "$_arg")" || return 1
+        IFS=$'\t' read -r _kind _owner _name <<SPEC
+$_parsed
+SPEC
+        [ "$_kind" = "spec" ] || die "_clone_specs: not a spec: $_arg"
+        _path="$(_spec_dir "$_kind" "$_owner" "$_name")"
+        _url="$(_spec_url "$_kind" "$_owner" "$_name")"
+        if [ -e "$_path/.git" ]; then
+            printf 'skip\t%s\t%s\n' "$_name" "$_path"
+        else
+            printf 'clone\t%s\t%s\t%s\n' "$_name" "$_path" "$_url"
+        fi
+    done
+}
+
+cmd_clone() {
+    gh auth status >/dev/null 2>&1 || die "gh not authenticated — run: gh auth login"
+    mkdir -p "$DST"
+    # Explicit mode: any argument contains a slash -> every argument must
+    # be owner/repo. Batch mode: no slash -> registered names, tags, or
+    # --all. Mixing the two is an error, not a guess.
+    _explicit=0
+    for _a in "$@"; do
+        case "$_a" in */*) _explicit=1; break ;; esac
+    done
+    _pairs=""
+    if [ "$_explicit" -eq 1 ]; then
+        for _a in "$@"; do
+            case "$_a" in */*) ;; *) die "ut clone: mixing owner/repo with names/tags is not allowed ($_a)" ;; esac
+        done
+        _pairs="$(_clone_specs "$@")" || die "ut clone: invalid spec"
+    else
+        _pairs="$(_clone_batch "$@")"
     fi
+    _clone_run "$_pairs" || { err "one or more clones failed"; exit 1; }
     ok "all repos cloned"
     printf '\n'; cmd_list local
 }
 
+# cmd_install -- deprecated alias of cmd_clone.
 cmd_install() {
-    _repo="${1:-}"
-    [ -z "$_repo" ] && die "usage: ut install <repo>"
-    grep -q "^$_repo	" "$TSV" || die "$_repo not found in repos.tsv"
-    target="$(repo_dir "$_repo")"
-    if [ -e "$target/.git" ]; then
-        info "$_repo -- already cloned, nothing to do"
-        return 0
-    fi
-    gh auth status >/dev/null 2>&1 || die "gh not authenticated -- run: gh auth login"
-    mkdir -p "$DST"
-    _url="$(repo_url "$_repo")"
-    info "$_repo -- installing from cloud..."
-    if git clone "$_url" "$target"; then
-        ok "$_repo installed to $target"
-    else
-        die "$_repo -- clone failed"
-    fi
-    printf '\n'; cmd_list local
+    warn "ut install is deprecated, use: ut clone $*"
+    cmd_clone "$@"
 }
-
 cmd_diff() {
     _tag="${1:-}"
     _found=0
