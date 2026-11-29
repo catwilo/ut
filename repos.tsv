@@ -71,3 +71,4 @@ kura	tool util net infra core	gestor distribuido de archivos content-addressed	a
 biblioteca-plan-estrategico	docs,rpx-report	Plan estrategico de la biblioteca municipal - Villanueva	active	catwilo	
 cuenta-cobro-fuvoc-2026-09	docs,rpx-report	Cuenta de cobro FUVOC-2026-09-17	active	catwilo	
 pty	tool,cli,core	captura de comandos bajo pty con historial por hash	active	catwilo	/data/data/com.termux/files/home/unix-toolkit-tools/pty
+termux-launcher	uncat	auto-registered	active	PickleHik3	
