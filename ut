@@ -87,10 +87,9 @@ print_help() {
   printf "                                  ej: ut branch clipso fix/altg\n"
   printf "  ut ship <repo>               -- rebase+merge+push y borra la rama\n"
   printf "                                  ej: ut ship clipso\n"
-  printf "\nREGISTRO (edita repos.tsv)\n"
-  printf "  ut add <repo|owner/repo> <tags> '<desc>'  -- registra un repo\n"
-  printf "                                  ej: ut add miau-dio audio 'sintesis CLI'\n"
-  printf "                                  ej: ut add PickleHik3/termux-launcher tool 'launcher'\n"
+  printf "\nREGISTRO (repos.tsv, automatico)\n"
+  printf "  ut reconcile                 -- adopta clones locales que falten en repos.tsv\n"
+  printf "                                  (ut clone registra automaticamente)\n"
   printf "  ut untrack <repo>            -- quita el repo de repos.tsv (no toca clon ni GitHub)\n"
   printf "  ut unclone <repo>            -- mueve el clon local a trash (no toca repos.tsv ni GitHub)\n"
   printf "  ut tag <repo> +<tag>         -- agrega un tag     ej: ut tag clipso +core\n"
@@ -151,7 +150,7 @@ case "$CMD" in
     install)  cmd_install  "$@" ;;
     diff)     cmd_diff     "$@" ;;
     tag)      cmd_tag      "$@" ;;
-    add)      cmd_add      "$@" ;;
+    reconcile) cmd_reconcile "$@" ;;
     untrack)  cmd_untrack  "$@" ;;
     unclone)  cmd_unclone  "$@" ;;
     rm)       cmd_rm       "$@" ;;

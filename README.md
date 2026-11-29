@@ -50,26 +50,25 @@ scoped sync via `miko sync <repo>` for tasks, and `ut ship <repo>`
 for code. Global sync is for explicit manual use.
 
 ### Git (one repo)
-
-    ut clone [tag]             clone all (or tagged) registered repos
-    ut install <repo>          clone one registered repo not yet local
-                               (respects repos.tsv column 6 for custom paths)
+    ut clone                   clone all registered repos
+    ut clone <tag>             clone only repos with that tag
+    ut clone <owner/repo>...   clone any GitHub repo (own, shared, public)
+                               auto-registers on success
+    ut install <repo>          deprecated alias of ut clone <repo>
     ut branch <repo> <branch>  pull+rebase, create branch (autostash)
     ut ship <repo>             rebase+merge+push, delete branch
 
-### Registry (edits repos.tsv)
+### Registry (automatic)
 
-    ut add <repo> <tags> '<desc>'    register a new repo
-    ut untrack <repo>                remove from repos.tsv only
-    ut unclone <repo>                move local clone to trash only
-    ut tag <repo> +<tag>|-<tag>      add/remove a tag
-    ut pause <repo>                  mark as paused
-    ut resume <repo>                 mark as active
-    ut archive <repo>                mark as archived
-    ut info <repo>                   show metadata + git state
-    ut path <repo>                   print resolved on-disk path (for scripts)
-
-### GitHub (destructive)
+    ut reconcile               adopt local clones missing from repos.tsv
+    ut untrack <repo>          remove from repos.tsv only
+    ut unclone <repo>          move local clone to trash only
+    ut tag <repo> +<tag>|-<tag> add/remove a tag
+    ut pause <repo>            mark as paused
+    ut resume <repo>           mark as active
+    ut archive <repo>          mark as archived
+    ut info <repo>             show metadata + git state
+    ut path <repo>             print resolved on-disk path (for scripts)
 
     ut new <repo> <tags> '<desc>'      create + clone + distribute to nodes
     ut new ... --at <dir>              clone under <dir>/<repo> instead of $DST
@@ -130,7 +129,7 @@ Steps 5 and 6 are asked explicitly; never run them autonomously.
 ## repos.tsv
 
 Tab-separated: `name / tags / description / state`. Edit via
-`ut add`, `ut tag`, `ut untrack`, `ut pause|resume|archive`. Never
+`ut reconcile`, `ut tag`, `ut untrack`, `ut pause|resume|archive`. Never
 hand-edit unless recovering from an error.
 
 ## Tag vocabulary

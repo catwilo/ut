@@ -30,7 +30,7 @@ two systems are independent and share only the name.
 | `query.sh` | Repo listing/filtering by tag or name (`repos_for_target()`). **`repo_dir()`** is the single source of truth for resolving a repo's on-disk path; **`cmd_path()`** exposes it as `ut path <repo>` for scripts and remote distribute. |
 | `status.sh` | `cmd_status()`. Git state: fetch, snapshots local+remote, diff. |
 | `sync.sh` | `cmd_sync()`. Pulls all repos, self-updates ut. |
-| `registry.sh` | `cmd_add/untrack/unclone/tag/pause/resume/archive/info`. Edits repos.tsv. |
+| `registry.sh` | `cmd_reconcile/untrack/unclone/tag/pause/resume/archive/info`. Edits repos.tsv; auto-registers clones. |
 | `admin.sh` | `cmd_new/create/delete/rename`. Destructive GitHub operations. Also `_tsv_publish()`. |
 | `nodes.sh` | `cmd_machines`. Node listing and machine-state reads via nina + nya. |
 | `distribute.sh` | `cmd_distribute`. Delegates the per-repo transport to `nya run`. Ut keeps the policy (what "install" means, which repo, path resolution); nya owns the fan-out. |
@@ -60,9 +60,9 @@ two systems are independent and share only the name.
 - **The pre-commit hook blocks direct commits on main/master.** Only
   `--no-verify` with a documented reason (ut's own registry self-update,
   first-ever commit on a fresh repo) bypasses it. See DECISIONS.
-- **`repos.tsv` changes propagate to nodes.** `ut add`, `ut delete`,
-  `ut rename` call `_tsv_publish` which commits and pushes repos.tsv so
-  all nodes converge.
+- **`repos.tsv` changes propagate to nodes.** `ut clone` (auto-register),
+  `ut reconcile`, `ut delete`, `ut rename` call `_tsv_publish` which commits
+  and pushes repos.tsv so all nodes converge.
 - **No task or website knowledge in ut.** No files under `ut/` should
   reference miko buckets, Netlify tokens, or Cloudflare tunnels.
 - **Destructive ops are explicit.** `ut delete` (GitHub), `ut unclone`

@@ -206,16 +206,23 @@ _clone_run() {
             _p="${_rest%%	*}"
             _u="${_rest#*	}"
             if git clone "$_u" "$_p" >"$_err_dir/$_r.log" 2>&1; then
-                printf "ok\\t%s\\n" "$_r"
+                printf "ok\\t%s\\t%s\\n" "$_r" "$_p"
             else
-                printf "fail\\t%s\\n" "$_r"
+                printf "fail\\t%s\\t%s\\n" "$_r" "$_p"
             fi' _ {} > "$_outfile"
     fi
     _errors=0
-    while IFS=$'\t' read -r _kind _r _rest; do
+    _newly_registered=0
+    while IFS=$'\t' read -r _kind _r _p; do
         case "$_kind" in
             skip)  info "$_r — already cloned, skipping" ;;
-            ok)    ok "$_r cloned" ;;
+            ok)
+                ok "$_r cloned"
+                if ! _registry_has "$_r"; then
+                    _registry_autoadd "$_r" "$_p"
+                    _newly_registered=$((_newly_registered+1))
+                fi
+                ;;
             fail)
                 err "$_r — clone failed"
                 [ -s "$_err_dir/$_r.log" ] && sed "s/^/    /" "$_err_dir/$_r.log" >&2
@@ -224,6 +231,10 @@ _clone_run() {
         esac
     done < <(printf '%s\n' "$_cr_pairs" | awk -F'\t' '$1=="skip"'; cat "$_outfile")
     rm -f "$_outfile"; rm -rf "$_err_dir"
+    if [ "$_newly_registered" -gt 0 ]; then
+        ok "auto-registered $_newly_registered repo(s)"
+        _tsv_publish "auto-register $_newly_registered repo(s)"
+    fi
     [ "$_errors" -eq 0 ]
 }
 

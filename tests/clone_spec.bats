@@ -8,6 +8,7 @@ setup() {
     setup_env
     . "$LIB_UT/registry.sh"
     . "$LIB_UT/sync.sh"
+    . "$LIB_UT/admin.sh"
 }
 
 # --- _spec_parse --------------------------------------------------------
@@ -117,32 +118,78 @@ PY
     [[ "${lines[1]}" == *"two"* ]]
 }
 
-# --- cmd_add with owner/repo -------------------------------------------
+# --- _git_owner / _registry_autoadd / cmd_reconcile --------------------
 
-@test "add: owner/repo writes owner into column 5" {
-    _seed_empty_tsv_for_add
-    run cmd_add PickleHik3/termux-launcher tool 'launcher'
+@test "git_owner: derives owner from ssh origin" {
+    d="$(_seed_clone withssh)"
+    git -C "$d" remote add origin git@github.com:acme/withssh.git
+    run _git_owner "$d"
     [ "$status" -eq 0 ]
-    run awk -F'\t' '$1=="termux-launcher" {print $5}' "$TSV"
-    [ "$output" = "PickleHik3" ]
-}
-
-@test "add: legacy form still defaults owner to GITHUB_USER" {
-    _seed_empty_tsv_for_add
-    run cmd_add myrepo tool 'mine'
-    [ "$status" -eq 0 ]
-    run awk -F'\t' '$1=="myrepo" {print $5}' "$TSV"
-    [ "$output" = "test-user" ]
-}
-
-@test "add: legacy fourth positional owner honored" {
-    _seed_empty_tsv_for_add
-    run cmd_add myrepo tool 'mine' acme
-    [ "$status" -eq 0 ]
-    run awk -F'\t' '$1=="myrepo" {print $5}' "$TSV"
     [ "$output" = "acme" ]
 }
 
-_seed_empty_tsv_for_add() {
+@test "git_owner: derives owner from https origin" {
+    d="$(_seed_clone withhttps)"
+    git -C "$d" remote add origin https://github.com/acme/withhttps.git
+    run _git_owner "$d"
+    [ "$status" -eq 0 ]
+    [ "$output" = "acme" ]
+}
+
+@test "git_owner: non-github origin yields empty" {
+    d="$(_seed_clone withother)"
+    git -C "$d" remote add origin git@gitlab.com:acme/withother.git
+    run _git_owner "$d"
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+}
+
+@test "registry_autoadd: adds row with uncat/auto-registered convention" {
     printf 'name\ttags\tdesc\tstate\towner\tpath\n' > "$TSV"
+    d="$(_seed_clone auto)"
+    git -C "$d" remote add origin git@github.com:acme/auto.git
+    run _registry_autoadd auto "$d"
+    [ "$status" -eq 0 ]
+    run awk -F'\t' '$1=="auto" {print $2"|"$3"|"$5}' "$TSV"
+    [ "$output" = "uncat|auto-registered|acme" ]
+}
+
+@test "registry_autoadd: no-op when row exists" {
+    printf 'name\ttags\tdesc\tstate\towner\tpath\nauto\tcore\thandmade\tactive\tme\t\n' > "$TSV"
+    d="$(_seed_clone auto)"
+    _registry_autoadd auto "$d"
+    run awk -F'\t' '$1=="auto" {print $2}' "$TSV"
+    [ "$output" = "core" ]
+}
+
+@test "reconcile: adopts clone missing from registry" {
+    printf 'name\ttags\tdesc\tstate\towner\tpath\n' > "$TSV"
+    d="$(_seed_clone orphan)"
+    git -C "$d" remote add origin git@github.com:acme/orphan.git
+    run cmd_reconcile
+    [ "$status" -eq 0 ]
+    run grep -c '^orphan	' "$TSV"
+    [ "$output" = "1" ]
+}
+
+@test "reconcile: leaves registered clones untouched" {
+    printf 'name\ttags\tdesc\tstate\towner\tpath\nalready\tcore\tkeep\tactive\tme\t\n' > "$TSV"
+    d="$(_seed_clone already)"
+    git -C "$d" remote add origin git@github.com:acme/already.git
+    run cmd_reconcile
+    [ "$status" -eq 0 ]
+    run awk -F'\t' '$1=="already" {print $2"|"$3"|"$5}' "$TSV"
+    [ "$output" = "core|keep|me" ]
+}
+
+@test "reconcile: idempotent (second run adopts nothing)" {
+    printf 'name\ttags\tdesc\tstate\towner\tpath\n' > "$TSV"
+    d="$(_seed_clone once)"
+    git -C "$d" remote add origin git@github.com:acme/once.git
+    cmd_reconcile >/dev/null 2>&1
+    _reload_cache
+    run cmd_reconcile
+    [ "$status" -eq 0 ]
+    run grep -c '^once	' "$TSV"
+    [ "$output" = "1" ]
 }

@@ -104,27 +104,66 @@ _spec_dir() {
     fi
 }
 
-cmd_add() {
-    # ut add <repo|owner/repo> <tags> <description> [owner]
-    # The name may carry its owner as "owner/repo"; the owner is then
-    # taken from the slash and the fourth positional is ignored. The
-    # legacy "ut add <repo> <tags> <desc> [owner]" form still works.
-    _arg="${1:-}"; _tags="${2:-}"; _desc="${3:-}"; _owner="${4:-}"
-    [ -z "$_arg" ] || [ -z "$_tags" ] || [ -z "$_desc" ] && die "usage: ut add <repo|owner/repo> <tags> <description> [owner]"
-    case "$_arg" in
-        */*)
-            _repo="${_arg#*/}"
-            _owner="${_arg%%/*}"
-            [ -z "$_repo" ] || [ -z "$_owner" ] && die "ut add: expected owner/repo, got: $_arg"
-            ;;
-        *)
-            _repo="$_arg"
-            _owner="${_owner:-$GITHUB_USER}"
-            ;;
+# _git_owner <path> -- owner derived from the clone's origin URL.
+# Supports git@github.com:owner/repo.git and https://github.com/owner/repo.git.
+# Prints the owner, or nothing if it cannot be derived.
+_git_owner() {
+    _go_url="$(git -C "$1" remote get-url origin 2>/dev/null)" || return 0
+    case "$_go_url" in
+        git@github.com:*)      _go_rest="${_go_url#git@github.com:}" ;;
+        https://github.com/*)  _go_rest="${_go_url#https://github.com/}" ;;
+        *)                     return 0 ;;
     esac
-    grep -q "^$_repo	" "$TSV" && die "$_repo already in repos.tsv"
-    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$_repo" "$_tags" "$_desc" "active" "$_owner" "" >> "$TSV"
-    ok "added: $_repo [$_tags] owner=$_owner"
+    printf '%s\n' "${_go_rest%%/*}"
+}
+
+# _registry_has <name> -- true if a row with this name exists in repos.tsv.
+_registry_has() {
+    grep -q "^${1}	" "$TSV"
+}
+
+# _registry_add <name> <owner> <tags> <desc> -- append a row to repos.tsv.
+# Silent: no duplicate check (callers guard with _registry_has). Every
+# auto-registered row carries the same convention so they are easy to
+# spot: tags "uncat", desc "auto-registered".
+_registry_add() {
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$3" "$4" "active" "$2" "" >> "$TSV"
+}
+
+# _registry_autoadd <name> <path> -- register a freshly cloned repo if
+# it is not already in repos.tsv. Owner comes from the clone's origin;
+# tags/desc use the "uncat" / "auto-registered" convention so these
+# rows are easy to spot and refine later with `ut tag` / `ut edit`.
+# Silent no-op when the repo already has a row.
+_registry_autoadd() {
+    _ra_name="$1" _ra_path="$2"
+    _registry_has "$_ra_name" && return 0
+    _ra_owner="$(_git_owner "$_ra_path")"
+    [ -n "$_ra_owner" ] || _ra_owner="$GITHUB_USER"
+    _registry_add "$_ra_name" "$_ra_owner" "uncat" "auto-registered"
+}
+
+cmd_reconcile() {
+    # ut reconcile -- adopt local clones missing from repos.tsv.
+    # Convention: a row exists iff <DST>/<name> is a git clone. This
+    # command closes that invariant for clones created outside `ut clone`
+    # (manual git clone, pre-existing orphans). Idempotent.
+    mkdir -p "$DST"
+    _rc_adopted=0
+    for _rc_dir in "$DST"/*/; do
+        [ -d "$_rc_dir/.git" ] || continue
+        _rc_name="$(basename "$_rc_dir")"
+        _registry_has "$_rc_name" && continue
+        _registry_autoadd "$_rc_name" "${_rc_dir%/}"
+        ok "adopted: $_rc_name"
+        _rc_adopted=$((_rc_adopted+1))
+    done
+    if [ "$_rc_adopted" -eq 0 ]; then
+        ok "reconcile: registry already matches clones under $DST"
+    else
+        ok "reconcile: $_rc_adopted repo(s) adopted"
+        _tsv_publish "reconcile: adopt $_rc_adopted repo(s)"
+    fi
 }
 cmd_untrack() {
     # ut untrack <repo> -- removes repo from repos.tsv ONLY.
