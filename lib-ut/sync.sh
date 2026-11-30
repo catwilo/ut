@@ -37,10 +37,20 @@ cmd_sync() {
             _r="${1%%	*}"; _rest="${1#*	}"; _p="${_rest%%	*}"; _u="${_rest#*	}"
             _log="$_err_dir/$_r.log"
             if [ -e "$_p/.git" ]; then
-                if git -C "$_p" pull --rebase --autostash >"$_log" 2>&1; then
-                    printf "ok\\t%s\\tupdated\\n" "$_r"
-                elif git -C "$_p" branch --set-upstream-to=origin/main main >>"$_log" 2>&1 \
-                    && git -C "$_p" pull --rebase --autostash >>"$_log" 2>&1; then
+                _branch=$(git -C "$_p" branch --show-current)
+                if git -C "$_p" rev-parse --abbrev-ref --symbolic-full-name @{u} >/dev/null 2>&1; then
+                    if git -C "$_p" pull --rebase --autostash >"$_log" 2>&1; then
+                        printf "ok\\t%s\\tupdated\\n" "$_r"
+                    else
+                        printf "fail\\t%s\\tpull failed\\n" "$_r"
+                    fi
+                elif [ "$_branch" = main ]; then
+                    if git -C "$_p" branch --set-upstream-to=origin/main main >"$_log" 2>&1 && git -C "$_p" pull --rebase --autostash >>"$_log" 2>&1; then
+                        printf "ok\\t%s\\tupdated\\n" "$_r"
+                    else
+                        printf "fail\\t%s\\tpull failed\\n" "$_r"
+                    fi
+                elif git -C "$_p" pull --rebase --autostash origin main >"$_log" 2>&1; then
                     printf "ok\\t%s\\tupdated\\n" "$_r"
                 else
                     printf "fail\\t%s\\tpull failed\\n" "$_r"

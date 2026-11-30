@@ -103,6 +103,36 @@ _pushed() {
     _cloned_repos | grep -qx b
 }
 
+@test "cmd_sync: branch without upstream rebases on origin/main" {
+    _seed_tsv a "core" "d" active
+    _reload_cache
+    _seed_cloned a
+    export GIT_LOG="$BATS_TEST_TMPDIR/git.log"
+    : > "$GIT_LOG"
+    cat > "$BIN/git" <<'STUB'
+#!/usr/bin/env bash
+if [ "${1:-}" = "-C" ]; then _path="$2"; shift 2; fi
+case "${1:-}" in
+    pull)
+        printf 'pull\t%s\t%s\n' "$_path" "$*" >> "$GIT_LOG"
+        case " $* " in *" origin main "*) exit 0 ;; esac
+        exit 1
+        ;;
+    rev-parse) exit 1 ;;
+    branch)
+        [ "${2:-}" = "--show-current" ] && { printf 'fix/no-upstream\n'; exit 0; }
+        exit 1
+        ;;
+    *) exit 0 ;;
+esac
+STUB
+    chmod +x "$BIN/git"
+    run bash "$UT_BIN" sync --all
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"all repos synced"* ]]
+    grep -qF "$(printf 'pull\t%s\tpull --rebase --autostash origin main' "$UNIX_TOOLKIT_TOOLS/a")" "$GIT_LOG"
+}
+
 @test "cmd_sync: reporta fail y exit != 0 cuando pull falla" {
     _seed_tsv a "core" "d" active
     _reload_cache
