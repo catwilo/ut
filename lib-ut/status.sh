@@ -90,6 +90,10 @@ cmd_status() {
     _cloud=$(mktemp); cloud_snapshot "$_cloud"
     _snap_dir="${TMPDIR:-/tmp}/ut-status"
     rm -rf "$_snap_dir"; mkdir -p "$_snap_dir"
+    _remote_nodes=""
+    if ! _remote_nodes="$(_nina_remote_nodes 2>/dev/null)"; then
+        warn "nina status --remote-only failed; remote status checks skipped"
+    fi
     repos_for_target "$_tag" | while IFS= read -r repo; do
         read -r _t _i < "$_tmp"; _t=$((_t+1))
         target="$(repo_dir "$repo")"
@@ -111,49 +115,28 @@ cmd_status() {
             git -C "$target" log --oneline -5 2>/dev/null
         } > "$_snap_dir/$repo/local" 2>/dev/null
         _status_node_drift "$repo" "$target"
-        _devices="${NOEMAP_HOME:-$HOME/.local/share/nina}/state/ts-devices.db"
-        if [ -f "$_devices" ]; then
-            . "${NOEMAP_HOME:-$HOME/.local/share/nina}/lib/core/blockdb.sh" 2>/dev/null || true
-            # Aliases come from fd 3, not fd 0: the remote command
-            # inherits fd 0 and can drain the here-string, silently
-            # truncating the loop after the first non-local node.
-            while IFS= read -r alias <&3; do
-                [ -z "$alias" ] && continue
-                _mdblk="$(blockdb_get "$_devices" alias "$alias" 2>/dev/null)"
-                [ -n "$_mdblk" ] || continue
-                ip="$(blockdb_field "$_mdblk" ip 2>/dev/null)"
-                is_local_ip "$ip" && continue
-                # Manifest short-circuit: if the peer's last recorded
-                # commit for <repo> equals origin/main, the peer is in
-                # sync as of its last miko sync. Skip the SSH round-trip.
-                # No entry in the .tsv (fresh peer, repo never touched
-                # there) falls through to the live SSH check below.
-                _mfs_origin="$(git -C "$target" rev-parse origin/main 2>/dev/null || true)"
-                _mfs_tsv="$HOME/.tasks/.ut-nodes/$alias.tsv"
-                _mfs_last=""
-                [ -f "$_mfs_tsv" ] && _mfs_last="$(awk -F'\t' -v r="$repo" '$1==r{last=$2} END{print last}' "$_mfs_tsv" 2>/dev/null)"
-                if [ -n "$_mfs_origin" ] && [ -n "$_mfs_last" ] && [ "$_mfs_last" = "$_mfs_origin" ]; then
-                    ok "  node $alias: in sync (manifest)"
-                    continue
-                fi
-                info "cmd: nya \"$alias\" \"cd ~/unix-toolkit-tools/$repo && git fetch --quiet origin && { git status --short; git branch -v --no-merged main; git log --oneline -5; } 2>/dev/null\""
-                # Capture rc of nya separately: piping into sed would mask
-                # it (sed always exits 0). Also strip the "[alias] " prefix
-                # that -m mix adds per line.
-                _nya_raw="$(mktemp)"
-                # < /dev/null: nya/ssh inherits fd 0. Without it, the remote
-                # command drains the pipe feeding `while read repo` and the
-                # loop silently stops after the first repo in a multi-repo
-                # list.
-                if nya -m mix "$alias" "cd ~/unix-toolkit-tools/$repo 2>/dev/null && git fetch --quiet origin 2>/dev/null && { git status --short 2>/dev/null; git branch -v --no-merged main 2>/dev/null; git log --oneline -5 2>/dev/null; }" < /dev/null > "$_nya_raw" 2>/dev/null; then
-                    sed "s/^\[$alias\] //" "$_nya_raw" > "$_snap_dir/$repo/$alias"
-                else
-                    sed "s/^\[$alias\] //" "$_nya_raw" > "$_snap_dir/$repo/$alias"
-                    : > "$_snap_dir/$repo/$alias.unreach"
-                fi
-                rm -f "$_nya_raw"
-            done 3< <(_devices_aliases "$_devices" 2>/dev/null)
-        fi
+        while IFS=' ' read -r alias _ip _user _port _kind _os <&3; do
+            [ -z "$alias" ] && continue
+            # A matching manifest is as fresh as the peer's last miko sync.
+            # If no row exists, check the node live over nya.
+            _mfs_origin="$(git -C "$target" rev-parse origin/main 2>/dev/null || true)"
+            _mfs_tsv="$HOME/.tasks/.ut-nodes/$alias.tsv"
+            _mfs_last=""
+            [ -f "$_mfs_tsv" ] && _mfs_last="$(awk -F'\t' -v r="$repo" '$1==r{last=$2} END{print last}' "$_mfs_tsv" 2>/dev/null)"
+            if [ -n "$_mfs_origin" ] && [ -n "$_mfs_last" ] && [ "$_mfs_last" = "$_mfs_origin" ]; then
+                ok "  node $alias: in sync (manifest)"
+                continue
+            fi
+            info "cmd: nya \"$alias\" \"cd ~/unix-toolkit-tools/$repo && git fetch --quiet origin && { git status --short; git branch -v --no-merged main; git log --oneline -5; } 2>/dev/null\""
+            _nya_raw="$(mktemp)"
+            if nya -m mix "$alias" "cd ~/unix-toolkit-tools/$repo 2>/dev/null && git fetch --quiet origin 2>/dev/null && { git status --short 2>/dev/null; git branch -v --no-merged main 2>/dev/null; git log --oneline -5 2>/dev/null; }" < /dev/null > "$_nya_raw" 2>/dev/null; then
+                sed "s/^\[$alias\] //" "$_nya_raw" > "$_snap_dir/$repo/$alias"
+            else
+                sed "s/^\[$alias\] //" "$_nya_raw" > "$_snap_dir/$repo/$alias"
+                : > "$_snap_dir/$repo/$alias.unreach"
+            fi
+            rm -f "$_nya_raw"
+        done 3<<< "$_remote_nodes"
         _state=$(repo_state "$target")
         _br=$(echo "$_state" | awk "{print \$1}")
         _a=$(echo "$_state" | awk "{print \$2}")

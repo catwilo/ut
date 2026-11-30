@@ -27,18 +27,18 @@ setup_env() {
 
     mkdir -p "$HOME/.tasks/.ut-nodes"
 
-    # ut sourcea blockdb.sh de nina en runtime (lib-ut/nodes.sh). Copiar
-    # el real al HOME aislado para que el CLI corra sin tocar el HOME real.
-    _nina_blockdb="$HOME/.local/share/nina/lib/core/blockdb.sh"
-    mkdir -p "$(dirname "$_nina_blockdb")"
-    cp "$REPO/../nina/lib/core/blockdb.sh" "$_nina_blockdb"
-
-    # Stubs para que log_node_state no invoque nina real.
+    # Stub Nina's supported node-list interface.
     export BIN="$BATS_TEST_TMPDIR/bin"
     mkdir -p "$BIN"
     cat > "$BIN/nina" <<'FAKE_NINA'
 #!/usr/bin/env bash
-[[ "${1:-}" == "status" ]] && printf 'tx2 100.0.0.2 u 8022 celular android\n'
+if [[ "${1:-}" == "status" ]]; then
+    if [[ "${2:-}" == "--remote-only" ]]; then
+        printf 'db2 100.0.0.3 u 22 computador debian\n'
+    else
+        printf 'tx2 100.0.0.2 u 8022 celular android\n'
+    fi
+fi
 exit 0
 FAKE_NINA
     chmod +x "$BIN/nina"

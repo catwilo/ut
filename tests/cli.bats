@@ -86,3 +86,31 @@ _seed_empty_tsv() {
     [[ "$output" == *"  a"* ]]
     ! grep -qx '  b' <<< "$output"
 }
+
+@test "ut machines usa nina status para enumerar nodos" {
+    _seed_empty_tsv
+    cat > "$BIN/nya" <<'FAKE_NYA'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$HOME/nya.log"
+printf 'remote status output\n'
+FAKE_NYA
+    chmod +x "$BIN/nya"
+    run _ut machines
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"db2 [debian]"* ]]
+    [[ "$output" == *"remote status output"* ]]
+    [ "$(cat "$HOME/nya.log")" = "db2 ut status" ]
+}
+
+@test "ut machines diff no depende de devices.db" {
+    _seed_empty_tsv
+    cat > "$BIN/nya" <<'FAKE_NYA'
+#!/usr/bin/env bash
+cat >/dev/null
+exit 0
+FAKE_NYA
+    chmod +x "$BIN/nya"
+    run _ut machines diff
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"all 0 repos in sync across: local db2"* ]]
+}

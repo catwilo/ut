@@ -5,60 +5,12 @@
 # No muta nada. La distribucion (que si muta) vive en distribute.sh y
 # distribute_modes.sh.
 #
-# Helpers compartidos: _nodes_db, _all_nodes_aliases, _devices_aliases,
-# _wait_reachable. Cualquier modulo que itere "cada nodo" los usa; no
-# consulta devices.db directamente (ut#--: tailscale-only peers
-# silenciosamente saltados).
-#
-# sourced by ./ut; expects $TSV, $DST set by the entrypoint
-# depends on lib-ut/changelog.sh
-
-# _wait_reachable ip port -- tcp check with 1 retry + backoff, to avoid
-# false negatives from a transient network blip (nc -z single-shot has no
-# way to distinguish "node down" from "network slow right now").
-# blockdb.sh is owned by nina (repo-separate); source the INSTALLED copy,
-# never vendored, so this stays a single source of truth (ut#443).
-_NODES_BLOCKDB="${NOEMAP_HOME:-$HOME/.local/share/nina}/lib/core/blockdb.sh"
-[ -f "$_NODES_BLOCKDB" ] || _NODES_BLOCKDB="${NOEMAP_HOME:-$HOME/.local/share/nina}/lib/blockdb.sh"
-[ -f "$_NODES_BLOCKDB" ] || die "blockdb.sh not found (nina not installed?): $_NODES_BLOCKDB"
-# shellcheck source=/dev/null
-. "$_NODES_BLOCKDB"
-
-# _devices_aliases db_path -- prints every "alias" field, one per block.
-_devices_aliases() {
-    blockdb_list "$1" | awk '
-        BEGIN { RS=""; FS="\n" }
-        {
-            for (i = 1; i <= NF; i++) {
-                colon = index($i, ":")
-                if (colon == 0) continue
-                fk = substr($i, 1, colon - 1)
-                if (fk == "alias") { print substr($i, colon + 2); break }
-            }
-        }
-    '
+# Nina status is the source of truth for active remote nodes.
+_nina_remote_nodes() {
+    command -v nina >/dev/null 2>&1 || return 127
+    nina status --remote-only
 }
 
-# _nodes_db -- tailscale-first device table. Returns ts-devices.db whenever
-# it exists and is non-empty (tailscale-first policy: devices.db is purged of
-# WLAN rows when tailscale is active), falling back to devices.db otherwise.
-# Consumers iterating "every known node" must use this and never devices.db
-# directly (ut#--: distribute/machines silently skipped tailscale-only peers).
-_nodes_db() {
-    _ndb_dir="${NOEMAP_HOME:-$HOME/.local/share/nina}/state"
-    if [ -f "$_ndb_dir/ts-devices.db" ] && [ -s "$_ndb_dir/ts-devices.db" ]; then
-        printf '%s\n' "$_ndb_dir/ts-devices.db"
-    else
-        printf '%s\n' "$_ndb_dir/devices.db"
-    fi
-}
-
-# _all_nodes_aliases -- every alias in the tailscale-first device table.
-_all_nodes_aliases() {
-    _andb="$(_nodes_db)"
-    [ -f "$_andb" ] || return 0
-    _devices_aliases "$_andb"
-}
 
 _wait_reachable() {
     _ip="$1" _p="$2"
@@ -78,56 +30,35 @@ _wait_reachable() {
 # ---------------------------------------------------------------------------
 cmd_machines() {
     [ "${1:-}" = diff ] && { cmd_machines_diff; return 0; }
-    _devices="$(_nodes_db)"
-    _hosts="${NOEMAP_HOME:-$HOME/.local/share/nina}/state/hosts.db"
-    [ -f "$_devices" ] || die "device table not found: $_devices"
-    [ -f "$_hosts" ]   || die "hosts.db not found: $_hosts"
-    # Aliases come from fd 3, not fd 0: the remote command inherits fd 0
-    # and can drain the here-string, silently truncating the loop after
-    # the first non-local node. Explicit fd separates the loop's input
-    # from the commands it runs.
-    while IFS= read -r alias <&3; do
+    _remote_nodes="$(_nina_remote_nodes)" || die "nina status --remote-only failed"
+    while IFS=' ' read -r alias _ip _user _port _kind os; do
         [ -z "$alias" ] && continue
-        _mblk="$(blockdb_get "$_devices" alias "$alias")"
-        [ -n "$_mblk" ] || continue
-        ip="$(blockdb_field "$_mblk" ip)"
-        _os=$(grep "^$ip|" "$_hosts" | cut -d'|' -f2)
-        _os="${_os:-unknown}"
-        bold "── $alias [$_os] ──"
+        bold "── $alias [${os:-unknown}] ──"
         if nya "$alias" "ut status" 2>/dev/null; then
             true
         else
             err "$alias — unreachable"
         fi
-    done 3< <(_all_nodes_aliases)
+    done <<< "$_remote_nodes"
 }
 
 cmd_machines_diff() {
     info "cmd: nya <alias> \"sh -s\" < ut-collect.sh > tmp/utdiff/<alias>"
-    _devices="$(_nodes_db)"
-    [ -f "$_devices" ] || die "device table not found: $_devices"
+    _remote_nodes="$(_nina_remote_nodes)" || die "nina status --remote-only failed"
     _collect="$(dirname "$(realpath "$0")")/ut-collect.sh"
     [ -f "$_collect" ] || die "ut-collect.sh not found: $_collect"
     mkdir -p "$HOME/tmp"; _out="$HOME/tmp/utdiff"; rm -rf "$_out"; mkdir -p "$_out"
     _nodes="local"
     sh "$_collect" > "$_out/local" 2>/dev/null
-    # Aliases come from fd 3, not fd 0: the remote command inherits fd 0
-    # and can drain the here-string, silently truncating the loop after
-    # the first non-local node. Explicit fd separates the loop's input
-    # from the commands it runs.
-    while IFS= read -r alias <&3; do
+    while IFS=' ' read -r alias _ip _user _port _kind _os; do
         [ -z "$alias" ] && continue
-        _mdblk="$(blockdb_get "$_devices" alias "$alias")"
-        [ -n "$_mdblk" ] || continue
-        ip="$(blockdb_field "$_mdblk" ip)"
-        is_local_ip "$ip" && continue
         if nya "$alias" "sh -s" < "$_collect" > "$_out/$alias" 2>/dev/null; then
             _nodes="$_nodes $alias"
         else
             : > "$_out/$alias"; printf 'UNREACH\n' > "$_out/$alias.flag"
             _nodes="$_nodes $alias"
         fi
-    done 3< <(_all_nodes_aliases)
+    done <<< "$_remote_nodes"
 
     # ------------------------------------------------------------------
     # Only out-of-sync repos are printed; a repo identical on every node is
