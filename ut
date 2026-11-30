@@ -85,6 +85,7 @@ print_help() {
   printf "  ut install <repo>            -- alias deprecado de: ut clone <repo>\n"
   printf "  ut branch <repo> <rama>      -- pull+rebase y crea la rama en ese repo\n"
   printf "                                  ej: ut branch clipso fix/altg\n"
+  printf "  ut commit <repo> <mensaje> <ruta...> -- commit scoped de cambios verificados\n"
   printf "  ut ship <repo>               -- rebase+merge+push y borra la rama\n"
   printf "                                  ej: ut ship clipso\n"
   printf "\nREGISTRO (repos.tsv, automatico)\n"
@@ -165,6 +166,7 @@ case "$CMD" in
     info)       cmd_info       "$@" ;;
     path)       cmd_path      "$@" ;;
     ship)       cmd_ship       "$@" ;;
+    commit)     cmd_commit     "$@" ;;
     branch)     cmd_branch     "$@" ;;
     distribute) cmd_distribute "$@" ;;
     # Internal: invoked by tmux sessions launched from _distribute_one.

@@ -356,6 +356,23 @@ cmd_ship() {
     ok "$_repo shipped to origin/main"
 }
 
+cmd_commit() {
+    _repo="${1:-}"
+    _message="${2:-}"
+    { [ -z "$_repo" ] || [ -z "$_message" ] || [ "$#" -lt 3 ]; } \
+        && die "usage: ut commit <repo> <message> <path...>"
+    _target="$(repo_dir "$_repo")"
+    [ -e "$_target/.git" ] || die "$_repo not cloned at $_target"
+    _branch="$(git -C "$_target" rev-parse --abbrev-ref HEAD)"
+    [ "$_branch" != "main" ] && [ "$_branch" != "master" ] \
+        || die "refusing to commit directly on $_branch"
+    shift 2
+    git -C "$_target" add -A -- "$@" || die "staging failed"
+    git -C "$_target" diff --cached --quiet && die "no staged changes to commit"
+    git -C "$_target" commit -m "$_message" || die "commit failed"
+    ok "$_repo committed on $_branch"
+}
+
 cmd_branch() {
     _repo="${1:-}"; _name="${2:-}"
     { [ -z "$_repo" ] || [ -z "$_name" ]; } && die "usage: ut branch <repo> <name>"
