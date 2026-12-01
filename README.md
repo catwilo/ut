@@ -61,10 +61,15 @@ for code. Global sync is for explicit manual use.
 
 ### Shared repo locks
 
+    ut lock                           list locked repos across the registry
     ut lock <repo> [reason]           reserve a repo for this node
     ut lock --status <repo>           show owner, UTC date, reason and lock ID
     ut unlock <repo>                  release this node's reservation
     ut unlock <repo> --force <lock-id> recover an abandoned reservation explicitly
+
+The list includes registered repos without a local clone and reports
+an incomplete result if an origin cannot be checked. Use `--status <repo>`
+for details from a local clone.
 
 Before investigating a suspected failure or starting a fix, run for example
 `ut lock clipso 'investigate Alt+G'`, then use the normal branch/commit/ship

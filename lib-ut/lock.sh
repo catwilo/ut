@@ -63,7 +63,60 @@ _lock_guard_path() {
     return 1
 }
 
+# Report only matching refs. The per-repo status command reads tag metadata.
+_lock_list_repo() {
+    local repo="$1" path url directory=. rows
+    path=$(repo_dir "$repo") || return 1
+    if [ -e "$path/.git" ]; then
+        url=$(_lock_origin "$path") || { err "$repo: cannot resolve origin"; return 1; }
+        [ -n "$url" ] || return 0
+        directory="$path"
+    else
+        url=$(repo_url "$repo") || return 1
+    fi
+    rows=$(git -C "$directory" ls-remote --refs -- "$url" "$UT_LOCK_REF") || {
+        err "$repo: cannot verify remote lock"
+        return 1
+    }
+    [ -z "$rows" ] || printf '[LOCKED] %s\n' "$repo"
+}
+
+_lock_list() {
+    local names results rc=0
+    names=$(repos_all) || return 1
+    _ut_tsv_load
+    results=$(
+        local repo pid failed=0
+        local -a pids=()
+        while IFS= read -r repo; do
+            [ -n "$repo" ] || continue
+            if [ "${#pids[@]}" -eq 8 ]; then
+                wait "${pids[0]}" || failed=1
+                pids=("${pids[@]:1}")
+            fi
+            _lock_list_repo "$repo" &
+            pids+=("$!")
+        done <<< "$names"
+        for pid in "${pids[@]}"; do
+            wait "$pid" || failed=1
+        done
+        exit "$failed"
+    ) || rc=$?
+
+    if [ -n "$results" ]; then
+        printf '%s\n' "$results" | LC_ALL=C sort
+    elif [ "$rc" -eq 0 ]; then
+        ok "no locked repos"
+    fi
+    [ "$rc" -eq 0 ] || warn "lock list incomplete"
+    return "$rc"
+}
+
 cmd_lock() {
+    if [ "$#" -eq 0 ]; then
+        _lock_list
+        return
+    fi
     local mode=acquire repo path url owner object head tree now reason
     case "${1:-}" in
         --status) mode=status; shift ;;

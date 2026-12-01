@@ -22,6 +22,42 @@ setup() {
 _ut() { bash "$UT_BIN" "$@"; }
 _other_node() { printf 'node-two\n' > "$MACHINE_SEED"; }
 
+@test "lock with no arguments reports an empty list without reserving a repo" {
+    run _ut lock
+    [ "$status" -eq 0 ]
+    [[ "$output" == *'no locked repos'* ]]
+    [ -z "$(git ls-remote --refs "$REMOTE" "$UT_LOCK_REF")" ]
+}
+
+@test "lock with no arguments lists only locked repos, including uncloned archived repos" {
+    _ut lock project repair
+    _seed_tsv archived-lock core d archived
+    local archived_origin="$TMPDIR/archived.git"
+    git clone -q --bare "$REMOTE" "$archived_origin"
+    git config --global url."$archived_origin".insteadOf git@github.com:u/archived-lock.git
+    _seed_tsv not-locked core d active
+    local unlocked_origin="$TMPDIR/unlocked.git"
+    git init -q --bare "$unlocked_origin"
+    git config --global url."$unlocked_origin".insteadOf git@github.com:u/not-locked.git
+
+    run _ut lock
+    [ "$status" -eq 0 ]
+    [ "$output" = $'[LOCKED] archived-lock\n[LOCKED] project' ]
+    [ ! -e "$UNIX_TOOLKIT_TOOLS/archived-lock" ]
+}
+
+@test "lock with no arguments reports a partial result when an origin is unavailable" {
+    _ut lock project repair
+    _seed_tsv offline core d active
+    git config --global url."$TMPDIR/unavailable.git".insteadOf git@github.com:u/offline.git
+
+    run _ut lock
+    [ "$status" -eq 1 ]
+    [[ "$output" == *'[LOCKED] project'* ]]
+    [[ "$output" == *'offline: cannot verify remote lock'* ]]
+    [[ "$output" == *'lock list incomplete'* ]]
+}
+
 @test "lock: shared state includes owner, reason and date, leaves tree and index unchanged" {
     local before after
     before=$(git -C "$UNIX_TOOLKIT_TOOLS/project" rev-parse HEAD)

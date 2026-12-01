@@ -111,6 +111,7 @@ USO DIARIO / lo mas usado
   ut status [repo|--all]        -- estado local, sin red
   ut status --refresh <repo>   -- comprueba origen y nodos activos
   ut diff [repo|--all]          -- cambios locales pendientes
+  ut lock                      -- lista repos con bloqueo en sus remotos
   ut lock <repo> [motivo]      -- reserva el repo para este nodo
   ut lock --status <repo>      -- dueño, fecha, motivo e ID del bloqueo
   ut branch <repo> <rama>      -- pull + rebase + rama, con autostash

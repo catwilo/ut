@@ -151,6 +151,10 @@ commit is published, and no local tag, working tree or index is changed. Creatio
 requires an absent remote ref; deletion requires its exact current object
 ID (`--force-with-lease`). No cached tracking ref decides ownership.
 
+The no-argument `ut lock` checks the reserved ref across the registry
+in parallel, including repos without a local clone. Only locked repos
+are listed. An unreachable origin is reported and makes the list incomplete.
+
 Mutation preflight checks all targets before self-update, autostash or
 fan-out. The owner node may work; distribute requires no reservation and
 remote workers recheck before pull/install. Reads stay local except explicit
