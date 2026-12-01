@@ -6,10 +6,22 @@ _ut_use_color() {
     [ -z "$_UT_NO_COLOR" ] && [ "${TERM:-dumb}" != dumb ] && [ -t "$1" ]
 }
 
-G=''; Y=''; R=''; C=''; B=''; Z=''
+# Muted custom accents on 256-color terminals, readable ANSI fallback.
+_UT_SUCCESS=92; _UT_WARNING=93; _UT_ERROR=91; _UT_INFO=96
+_UT_HEADING=95; _UT_DESCRIPTION=37
+case "${TERM:-}" in
+    *256color*|*direct*)
+        _UT_SUCCESS='38;5;150'; _UT_WARNING='38;5;180'
+        _UT_ERROR='38;5;174'; _UT_INFO='38;5;110'
+        _UT_HEADING='38;5;147'; _UT_DESCRIPTION='38;5;250'
+        ;;
+esac
+G=''; Y=''; R=''; C=''; H=''; D=''; B=''; Z=''
 if _ut_use_color 1; then
-    G=$'\033[92m'; Y=$'\033[93m'; R=$'\033[91m'
-    C=$'\033[96m'; B=$'\033[1m'; Z=$'\033[0m'
+    G=$'\033['"${_UT_SUCCESS}m"; Y=$'\033['"${_UT_WARNING}m"
+    R=$'\033['"${_UT_ERROR}m"; C=$'\033['"${_UT_INFO}m"
+    H=$'\033['"${_UT_HEADING}m"; D=$'\033['"${_UT_DESCRIPTION}m"
+    B=$'\033[1m'; Z=$'\033[0m'
 fi
 
 _ut_message() {
@@ -20,8 +32,8 @@ _ut_message() {
     fi
     printf '%s[%s]%s %s\n' "$color" "$label" "$reset" "$*" >&"$stream"
 }
-ok()   { _ut_message '1;92' OK 1 "$@"; }
-warn() { _ut_message '1;93' WARN 2 "$@"; }
-err()  { _ut_message '1;91' ERROR 2 "$@"; }
-info() { _ut_message '1;96' INFO 1 "$@"; }
+ok()   { _ut_message "1;$_UT_SUCCESS" OK 1 "$@"; }
+warn() { _ut_message "1;$_UT_WARNING" WARN 2 "$@"; }
+err()  { _ut_message "1;$_UT_ERROR" ERROR 2 "$@"; }
+info() { _ut_message "1;$_UT_INFO" INFO 1 "$@"; }
 bold() { printf '%s%s%s\n' "$B" "$*" "$Z"; }

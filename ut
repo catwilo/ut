@@ -39,112 +39,103 @@ done
 [ $# -gt 0 ] && { CMD="$1"; shift; } || CMD=""
 case "$CMD" in -h|--help|help) CMD="" ;; esac
 _print_help_text() {
-  printf "\nut -- gestor de repos de unix-toolkit-tools\n\n"
-  printf "  Cada comando ejecuta una secuencia git completa y muestra el cmd\n"
-  printf "  exacto que corrio. Mas rapido y seguro que git manual: un solo\n"
-  printf "  comando reemplaza fetch+rebase+checkout+merge+push+delete.\n\n"
-  printf "  forma general:  ut <comando> [argumentos]\n"
-  printf "  un \"tag\" es una etiqueta del repo (core, tool, client...)\n"
-  printf "  definida al registrarlo; varios comandos aceptan un tag para filtrar.\n"
-  printf "\n  NOTA: ut gestiona REPOSITORIOS git, NO tareas ni proyectos. Un repo\n"
-  printf "  registrado aqui puede no tener ningun bucket de tareas en miko, y un\n"
-  printf "  proyecto de miko (~/.tasks/<nombre>) puede no tener repo aqui. Son\n"
-  printf "  dos sistemas independientes que a veces comparten nombre.\n"
-  printf "\nLEER (sobre todos los repos)\n"
-  printf "  ut list                      -- lista todos los repos registrados\n"
-  printf "  ut list core                 -- lista solo los que tienen el tag 'core'\n"
-  printf "  ut list cloud                -- lista todo lo que existe en GitHub\n"
-  printf "  ut list local                -- lista lo clonado en este dispositivo\n"
-  printf "  ut list orphans              -- clones locales no registrados en repos.tsv\n"
-  printf "  ut list shared               -- lista repos de GitHub compartidos con el usuario (colaborador)\n"
-  printf "  ut status [--refresh] [repo|--all] -- snapshot local; refresh checks live origins and active nodes\n"
-  printf "  ut diff                      -- git diff en cada repo clonado\n"
-  printf "  ut fetch                     -- git fetch en cada repo\n"
-  printf "\nSCOPE (que repos toca cada comando)\n"
-  printf "  Sin argumento, ut status/sync/push/diff/run operan sobre los repos\n"
-  printf "  TOCADOS: la union de ~/.tasks/.ut-nodes/*.tsv, que se puebla con\n"
-  printf "  cada ut branch/ship/distribute. Si el manifiesto esta vacio, cae a\n"
-  printf "  todos los activos con un warn.\n"
-  printf "  ut status usa refs locales; --refresh activa red (fetch, GitHub, nodos activos).\n"
-  printf "  --remote es alias de --refresh. No refresca ni modifica ~/.tasks.\n"
-  printf "  --all fuerza el barrido completo del registro (O(registrado)); es\n"
-  printf "  explicito porque con muchos repos tarda. Aceptado por status, sync,\n"
-  printf "  push, diff, clone y run.\n"
-  printf "\nGIT (sobre todos los repos)\n"
-  printf "  ut sync [tag]                -- auto-actualiza ut, sincroniza todos o solo el tag dado\n"
-  printf "  ut push                      -- sube los repos con commits pendientes\n"
-  printf "  ut run '<comando>'           -- corre el comando en todos los repos\n"
-  printf "  ut run '<comando>' core      -- igual, pero solo en los del tag 'core'\n"
-  printf "\nGIT (sobre un repo)\n"
-  printf "  ut clone                     -- clona todos los repos registrados\n"
-  printf "  ut clone core                -- clona solo los del tag 'core'\n"
-  printf "  ut clone <owner/repo>...     -- clona repos de GitHub (propios, compartidos o publicos)\n"
-  printf "                                  ej: ut clone PickleHik3/termux-launcher\n"
-  printf "  ut install <repo>            -- alias deprecado de: ut clone <repo>\n"
-  printf "  ut branch <repo> <rama>      -- pull+rebase y crea la rama en ese repo\n"
-  printf "                                  ej: ut branch clipso fix/altg\n"
-  printf "  ut commit <repo> <mensaje> <ruta...> -- commit scoped de cambios verificados\n"
-  printf "  ut ship <repo>               -- rebase+merge+push y borra la rama\n"
-  printf "                                  ej: ut ship clipso\n"
-  printf "  ut lock <repo> [motivo]      -- reserva compartida para este nodo\n"
-  printf "  ut lock --status <repo>     -- consulta dueño, fecha, motivo e ID\n"
-  printf "  ut unlock <repo>            -- libera la reserva (solo dueño)\n"
-  printf "\nREGISTRO (repos.tsv, automatico)\n"
-  printf "  ut reconcile                 -- adopta clones locales que falten en repos.tsv\n"
-  printf "                                  (ut clone registra automaticamente)\n"
-  printf "  ut untrack <repo>            -- quita el repo de repos.tsv (no toca clon ni GitHub)\n"
-  printf "  ut unclone <repo>            -- mueve el clon local a trash (no toca repos.tsv ni GitHub)\n"
-  printf "  ut tag <repo> +<tag>         -- agrega un tag     ej: ut tag clipso +core\n"
-  printf "  ut tag <repo> -<tag>         -- quita un tag      ej: ut tag clipso -core\n"
-  printf "  ut pause <repo>              -- marca el repo como pausado\n"
-  printf "  ut resume <repo>             -- marca el repo como activo\n"
-  printf "  ut archive <repo>            -- marca el repo como archivado\n"
-  printf "  ut info <repo>               -- muestra los datos del repo\n"
-  printf "  ut path <repo>               -- imprime la ruta en disco (para scripts)\n"
-  printf "\nGITHUB  [destructivo -- modifica GitHub]\n"
-  printf "  ut new <repo> <tags> '<desc>' [--at <path>]  -- crea repo + clona + sincroniza\n"
-  printf "                                       --at: clonar en un path custom (ej. proyectos musicales)\n"
-  printf "  ut create <repo> <tags> '<desc>'  -- crea el repo en GitHub\n"
-  printf "  ut delete <repo>             -- borra el repo en GitHub\n"
-  printf "  ut rename <viejo> <nuevo>    -- renombra el repo en GitHub\n"
-  printf "\nNODOS (varias maquinas)\n"
-  printf "  ut machines                  -- ping a todos los nodos registrados\n"
-  printf "  ut machines diff             -- compara el estado de repos entre nodos\n"
-  printf "  ut distribute <repo>         -- copia el repo a los nodos remotos\n"
-  printf "  ut distribute <repo>         -- panes (TTY) o mix (capturado) segun contexto\n"
-  printf "  ut distribute --mix <repo>   -- fuerza salida paralela con tag [alias]\n"
-  printf "  ut distribute --panes <repo> -- fuerza paneles byobu\n"
-  printf "  ut distribute --quiet <repo> -- solo el resumen, sin salida de workers\n"
-  printf "  ut distribute <repo>         -- pull a los nodos remotos\n"
-  printf "  ut distribute --install <repo>  -- pull + install.sh local y remoto\n"
-  printf "                                  (si el repo no tiene install.sh,\n"
-  printf "                                   solo hace pull; 'ut info <repo>' lo dice)\n"
-  printf "  1. ut branch <repo> fix/nombre  -- pull+rebase + crea la rama\n"
-  printf "                                     (autostash automatico: si hay\n"
-  printf "                                     cambios sin commit, los guarda\n"
-  printf "                                     antes y los restaura despues)\n"
-  printf "  2. editar los archivos\n"
-  printf "  3. verificar el cambio          (confirmas que esta bien)\n"
-  printf "  4. ut ship <repo>               -- rebase+merge+push a main, borra la rama\n"
-  printf "  5. [PREGUNTA] instalar y distribuir ahora? [y/N]\n"
-  printf "     y -> ut distribute --install <repo>  (omitir si el repo no tiene install.sh)\n"
-  printf "     N -> continuar sin instalar\n"
-  printf "  6. [PREGUNTA] sincronizar tareas de miko ahora? [y/N]\n"
-  printf "     y -> miko sync\n"
-  printf "     N -> continuar sin sync\n\n"
+    cat <<'HELP'
+
+ut -- repos, ramas y nodos
+
+  Gestiona repositorios Git. Cada comando muestra la operacion que realiza.
+  Las tareas pertenecen a miko; sus buckets y los repos son independientes.
+  Forma general: ut <comando> [argumentos]
+  Un tag (core, tool, client...) agrupa repos para filtrar operaciones.
+
+SCOPE / alcance
+  Sin argumento, status/sync/push/diff/run usan los repos TOCADOS:
+  la union de ~/.tasks/.ut-nodes/*.tsv, escrita por branch/ship/distribute.
+  Si no hay manifiesto, usan todos los repos activos con una advertencia.
+  --all fuerza todos los activos: status, sync, push, diff, clone y run.
+  status es local; --refresh consulta origen, GitHub y nodos activos.
+  --remote es alias de --refresh. Status no modifica las tareas.
+
+FLUJO / de un fallo a un arreglo
+  Reserva el repo con lock, crea una branch, edita y verifica antes de commit.
+  ship publica en main; unlock permite retomar el repo en otros nodos.
+  Distribuye o instala con aprobacion; sincroniza tareas con miko sync <repo>.
+  El bloqueo es explicito y persiste hasta unlock. Solo protege comandos ut.
+
+GITHUB / crear y administrar el remoto
+  ut new <repo> <tags> '<desc>' [--at <path>] -- crea, clona y distribuye
+  ut create <repo> <tags> '<desc>'           -- alias de new
+  ut rename <viejo> <nuevo>                 -- renombra y propaga a los nodos
+  ut delete <repo>                          -- elimina en GitHub; destructivo
+
+REGISTRO / organizacion local
+  ut reconcile                 -- registra clones que falten en repos.tsv
+  ut untrack <repo>             -- quita solo del registro
+  ut unclone <repo>             -- mueve el clon local a trash
+  ut tag <repo> +<tag>|-<tag>    -- agrega o quita una etiqueta
+  ut pause <repo>               -- pausa el repo
+  ut resume <repo>              -- reactiva el repo
+  ut archive <repo>             -- marca el repo como archivado
+  ut info <repo>                -- metadatos y estado Git
+  ut path <repo>                -- ruta local, incluidos paths personalizados
+
+CLONAR / traer repos
+  ut clone                     -- clona repos del alcance actual
+  ut clone core                -- clona repos con el tag core
+  ut clone --all               -- clona todos los activos
+  ut clone <owner/repo>...      -- clona y registra repos de GitHub
+  ut install <repo>            -- alias de clone; deprecado
+
+GIT / operaciones por alcance
+  ut sync [repo|tag|--all]      -- actualiza ut y sincroniza el alcance
+  ut push [repo|tag|--all]      -- publica commits pendientes
+  ut run '<comando>' [tag]      -- ejecuta un comando en ese alcance
+  ut fetch [repo|tag|--all]     -- actualiza refs sin cambiar archivos
+
+NODOS / transporte y opciones
+  ut machines                  -- consulta nodos registrados
+  ut machines diff             -- compara Git entre nodos
+  ut distribute --mix <repo>   -- salida paralela identificada por nodo
+  ut distribute --panes <repo> -- paneles de Byobu
+  ut distribute --quiet <repo> -- solo resumen y logs
+
+LEER / inventario
+  ut list                      -- repos registrados
+  ut list core                 -- filtra por etiqueta
+  ut list local                -- clones de este dispositivo
+  ut list cloud                -- repos de GitHub
+  ut list shared               -- repos compartidos contigo
+  ut list orphans              -- clones sin registrar
+
+USO DIARIO / lo mas usado
+  ut status [repo|--all]        -- estado local, sin red
+  ut status --refresh <repo>   -- comprueba origen y nodos activos
+  ut diff [repo|--all]          -- cambios locales pendientes
+  ut lock <repo> [motivo]      -- reserva el repo para este nodo
+  ut lock --status <repo>      -- dueño, fecha, motivo e ID del bloqueo
+  ut branch <repo> <rama>      -- pull + rebase + rama, con autostash
+  ut commit <repo> '<msg>' <ruta...> -- guarda cambios verificados
+  ut ship <repo>               -- rebase + merge + push a main
+  ut unlock <repo>             -- libera el bloqueo del nodo dueño
+  ut distribute <repo>         -- actualiza los nodos remotos
+  ut distribute --install <repo> -- actualiza e instala en local y remotos
+
+HELP
 }
 
 print_help() {
-    local line syntax description
+    local line syntax description accent
     _print_help_text | while IFS= read -r line; do
         case "$line" in
             ut\ --*|[A-Z]*)
-                printf '%s%s%s%s\n' "$B" "$C" "$line" "$Z"
+                accent=$H
+                case "$line" in ut\ --*) accent=$C ;; GITHUB*) accent=$R ;; 'USO DIARIO'*) accent=$Y ;; esac
+                printf '%s%s%s%s\n' "$B" "$accent" "$line" "$Z"
                 ;;
             '  ut '*)
                 syntax=${line%% --*}
                 description=${line#"$syntax"}
-                printf '%s%s%s%s%s\n' "$B" "$G" "$syntax" "$Z" "$description"
+                printf '%s%s%s%s%s%s%s\n' "$B" "$G" "$syntax" "$Z" "$D" "$description" "$Z"
                 ;;
             *) printf '%s\n' "$line" ;;
         esac

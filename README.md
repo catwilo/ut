@@ -216,11 +216,16 @@ repo, clipboard or remote node is modified.
 
 ## Output
 
-Status labels have a consistent palette: green `[OK]`, yellow `[WARN]`
-and `[LOCKED]`, red `[ERROR]`, cyan `[INFO]`. Help headings are bold cyan and command syntax is bold green; descriptions
-use the terminal default color. Labels
-remain readable without color. Lock reports separate the repo, owner, UTC
-date, reason and recovery ID; internal nonces are omitted from display.
+The custom terminal palette uses sage for commands/success, amber for
+warnings/locks, coral for errors, blue for information and lavender for
+section headings. Descriptions use a neutral gray; the daily command block
+has an amber heading. Terminals with 256 colors receive these muted accents;
+other terminals use standard ANSI colors.
+
+Help starts with context, scope and the work flow, then the reference.
+The most-used commands are grouped at the very end. Lock reports separate
+the repo, owner, UTC date, reason and recovery ID; internal nonces are omitted.
+Labels remain readable without color.
 
 Colors appear only on terminal streams. Set `NO_COLOR=1` to disable them;
 pipes, redirected logs and `TERM=dumb` receive plain text. Child tools
