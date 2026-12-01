@@ -8,17 +8,13 @@ set -eu
 # pager. This removes the cause of the "weird characters" gh injects when
 # it thinks it is talking to a terminal -- nothing is hidden, gh simply
 # prints text. Set here so every ut invocation is protected.
+_UT_NO_COLOR="${NO_COLOR:-}"
 export NO_COLOR=1
 export CLICOLOR=0
 export GH_FORCE_TTY=0
 export GH_PAGER=cat
 
-G='\033[32m'; Y='\033[33m'; R='\033[31m'; C='\033[36m'; B='\033[1m'; Z='\033[0m'
-ok()   { printf "${G}✓ %s${Z}\n" "$*"; }
-warn() { printf "${Y}⚠ %s${Z}\n" "$*" >&2; }
-err()  { printf "${R}✗ %s${Z}\n" "$*" >&2; }
-info() { printf "${C}→ %s${Z}\n" "$*"; }
-bold() { printf "${B}%s${Z}\n" "$*"; }
+. "$(dirname "$(realpath "$0")")/lib-ut/output.sh"
 
 GITHUB_USER="catwilo"
 DST="${UNIX_TOOLKIT_TOOLS:-$HOME/unix-toolkit-tools}"

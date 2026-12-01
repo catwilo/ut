@@ -28,7 +28,14 @@ _lock_read() {
 _lock_owner() { printf '%s\n' "$_lock_body" | sed -n '1s/^owner=//p'; }
 
 _lock_report() {
-    printf '%s locked (%s)\n%s\n' "$1" "$_lock_oid" "$_lock_body"
+    local yellow="${Y:-}" reset="${Z:-}"
+    [ -t 1 ] || { yellow=''; reset=''; }
+    printf '%b[LOCKED]%b %s locked\n' "$yellow" "$reset" "$1"
+    printf '  id=%s\n' "$_lock_oid"
+    # Keep recovery details readable; nonce is internal acquisition data.
+    printf '%s\n' "$_lock_body" | while IFS= read -r field; do
+        case "$field" in owner=*|created=*|reason=*) printf '  %s\n' "$field" ;; esac
+    done
 }
 
 # A node without a clone must not delete/rename/edit a locked registry
@@ -72,7 +79,7 @@ cmd_lock() {
     if [ "$mode" = check ]; then _lock_guard_path "$repo" "$path"; return; fi
     _lock_read "$path" "$url" || return 1
     if [ "$mode" = status ]; then
-        if [ -n "$_lock_oid" ]; then _lock_report "$repo"; else printf '%s unlocked\n' "$repo"; fi
+        if [ -n "$_lock_oid" ]; then _lock_report "$repo"; else ok "$repo unlocked"; fi
         return 0
     fi
     owner=$(node_id)

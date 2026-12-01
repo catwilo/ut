@@ -213,3 +213,15 @@ hand-edit unless recovering from an error.
 
 Lock regression tests use isolated clones and a bare local remote; no live
 repo, clipboard or remote node is modified.
+
+## Output
+
+Status labels have a consistent palette: green `[OK]`, yellow `[WARN]`
+and `[LOCKED]`, red `[ERROR]`, cyan `[INFO]`. Headings are bold. Labels
+remain readable without color. Lock reports separate the repo, owner, UTC
+date, reason and recovery ID; internal nonces are omitted from display.
+
+Colors appear only on terminal streams. Set `NO_COLOR=1` to disable them;
+pipes, redirected logs and `TERM=dumb` receive plain text. Child tools
+retain their existing plain-output configuration. The installer uses the
+same palette.

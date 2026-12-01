@@ -9,10 +9,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BIN="$HOME/.local/bin"
 TEMPLATE_DIR="$HERE/git-templates"
 
-G=$'\033[32m'; R=$'\033[31m'; Y=$'\033[33m'; Z=$'\033[0m'
-ok()   { printf "%s[OK]%s    %s\n" "$G" "$Z" "$*"; }
-warn() { printf "%s[WARN]%s  %s\n" "$Y" "$Z" "$*"; }
-err()  { printf "%s[ERROR]%s %s\n" "$R" "$Z" "$*" >&2; }
+. "$HERE/lib-ut/output.sh"
 
 # -- 1. install ut (symlink to repo source, repo is the only source of truth) --
 mkdir -p "$BIN"
