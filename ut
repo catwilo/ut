@@ -89,7 +89,7 @@ CLONAR / traer repos
 GIT / operaciones por alcance
   ut sync [repo|tag|--all]      -- actualiza ut y sincroniza el alcance
   ut push [repo|tag|--all]      -- publica commits pendientes
-  ut run '<comando>' [tag]      -- ejecuta un comando en ese alcance
+  ut run '<comando>' [repo|tag|--all] -- ejecuta en el alcance indicado
   ut fetch [repo|tag|--all]     -- actualiza refs sin cambiar archivos
 
 NODOS / transporte y opciones

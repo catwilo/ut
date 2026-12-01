@@ -186,7 +186,7 @@ cmd_push() {
 
 cmd_run() {
     _cmd="${1:-}"
-    [ -z "$_cmd" ] && die "usage: ut run '<comando>' [tag]"
+    [ -z "$_cmd" ] && die "usage: ut run '<comando>' [repo|tag|--all]"
     shift
     _tag="${1:-}"
     repos_for_target "$_tag" | while IFS= read -r repo; do

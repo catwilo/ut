@@ -44,7 +44,7 @@ conventions; `--help` is the reference for exact flags and arguments.
 
     ut sync [tag]              update ut itself, sync repos (scoped recommended)
     ut push                    push repos ahead of their remote
-    ut run '<cmd>' [tag]       run a shell command in each repo
+    ut run '<cmd>' [repo|tag|--all]  run a shell command in the selected scope
 
 Note: `ut sync` without tag touches EVERY repo. In daily work prefer
 scoped sync via `miko sync <repo>` for tasks, and `ut ship <repo>`
