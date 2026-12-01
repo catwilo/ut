@@ -82,14 +82,12 @@ cmd_status() {
 
     repos_for_target "$_tag" | while IFS= read -r repo; do
         read -r _t _i < "$_tmp"
-        _t=$((_t + 1))
         target="$(repo_dir "$repo")"
         if [ ! -e "$target/.git" ]; then
-            _i=$((_i + 1))
             printf '%s\n' "$repo" >> "$_missing_file"
-            printf '%s %s\n' "$_t" "$_i" > "$_tmp"
             continue
         fi
+        _t=$((_t + 1))
 
         if [ "$_status_refresh" -eq 1 ]; then
             _remotes="$(git -C "$target" remote)"
@@ -229,8 +227,10 @@ cmd_status() {
             [ -n "$_missing" ] && printf '  %s\n' "$_missing"
         done
     fi
+    _missing_count=0
+    [ ! -s "$_missing_file" ] || _missing_count="$(wc -l < "$_missing_file" | tr -d ' ')"
     _clean=$((_total - _issues))
-    bold "[$_total repos]  $_clean clean   $_issues with problems"
+    bold "[$_total inspected]  $_clean clean   $_issues with problems   $_missing_count not cloned"
 }
 
 # cloud_snapshot <outfile> -- write GitHub repo names; nonzero on API failure.

@@ -85,6 +85,7 @@ EOF_GH
     [ "$status" -eq 0 ]
     [[ "$output" == *"repos not cloned locally (not inspected):"* ]]
     [ "$(grep -c '^  missing$' <<< "$output")" -eq 1 ]
+    grep -Fq "[0 inspected]  0 clean   0 with problems   1 not cloned" <<< "$output"
     ! grep -Eq 'fetch|pull' "$HOME/git.calls"
     [ ! -e "$HOME/nya.calls" ]
 }
