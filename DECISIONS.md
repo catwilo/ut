@@ -5,6 +5,25 @@ Newest first. Add an entry whenever a non-obvious choice is made.
 
 ---
 
+## 2026-11-30 -- Explicit node reservations on each repo's origin
+
+**Context.** Investigating or repairing one repo on multiple nodes can
+accidentally overlap. A local flag or asynchronously synced registry cannot
+reliably reject concurrent reservations.
+
+**Decision.** `ut lock` creates a reserved annotated tag on the target's
+origin with stable node identity, date and reason. Acquire and release use
+compare-and-swap. The full write scope is checked live before mutations;
+only the owner may work and distribution waits for explicit unlock.
+Unreachable origins fail closed. Recovery names the exact lock object ID.
+
+**Consequence.** Reservations survive offline owners without expiring in
+the middle of a fix. Writes need origin connectivity. Every node must use
+the updated ut; direct Git/editor actions remain outside the guard. This
+adds no daemon, task-store coupling or implicit branch/ship lifecycle.
+
+---
+
 ## 2026-11-30 -- Make status local-first and read-only by default
 
 **Context.** `ut status` pulled its own registry and the global miko task

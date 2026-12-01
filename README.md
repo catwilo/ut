@@ -59,6 +59,43 @@ for code. Global sync is for explicit manual use.
     ut branch <repo> <branch>  pull+rebase, create branch (autostash)
     ut ship <repo>             rebase+merge+push, delete branch
 
+### Shared repo locks
+
+    ut lock <repo> [reason]           reserve a repo for this node
+    ut lock --status <repo>           show owner, UTC date, reason and lock ID
+    ut unlock <repo>                  release this node's reservation
+    ut unlock <repo> --force <lock-id> recover an abandoned reservation explicitly
+
+Before investigating a suspected failure or starting a fix, run for example
+`ut lock clipso 'investigate Alt+G'`, then use the normal branch/commit/ship
+flow. The owner can continue working. Release with `ut unlock clipso` when
+ready for other nodes or distribution. Ship does not release automatically.
+Locks are explicit: branch does not acquire one for you.
+
+The authority is the reserved annotated tag `refs/tags/ut-work-lock` on
+`origin`, not a synced local file. It records the stable node ID, UTC date,
+reason and a nonce. Acquisition and release use Git compare-and-swap: two
+nodes cannot acquire the same reservation, and recovery cannot delete a
+newer lock. Locks persist until explicitly released; there is no timeout.
+Use the current lock ID from `--status` for an intentional forced recovery
+when the original node is unavailable.
+
+Every modifying `ut` invocation checks its entire scope before starting.
+Other nodes are blocked from branch, commit, ship, sync, push, run, removal,
+rename and registry edits for a locked repo. Sync/push also check ut itself;
+registry edits check the registry repo. Distribution is blocked even for
+the owner, and its remote workers check again before pulling or installing.
+An unreachable origin stops writes. Local reads (`status`, `diff`, `path`,
+`info`, `fetch`) remain available. Existing-clone checks in `clone` remain
+read-only; new clones can be read, but subsequent modifying commands are
+guarded. Local-only repos without an origin cannot use shared locks.
+
+All participating nodes must run this ut version. The lock guards ut
+commands; it cannot stop an editor, direct Git commands, older ut versions,
+or operations already running when the lock was acquired. This is a
+coordination safeguard, not a filesystem permission mechanism. Lock before
+starting work, and keep the reserved tag out of manual tag maintenance.
+
 ### Registry (automatic)
 
     ut reconcile               adopt local clones missing from repos.tsv
@@ -169,3 +206,10 @@ hand-edit unless recovering from an error.
 - `DECISIONS.md` -- why things are the way they are (ADR-lite).
 - `PORTFOLIO.md` -- project index by tag.
 - `err.md` -- known failure modes and recovery.
+
+## Tests
+
+    bash tests/run.sh
+
+Lock regression tests use isolated clones and a bare local remote; no live
+repo, clipboard or remote node is modified.

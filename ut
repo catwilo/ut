@@ -36,7 +36,7 @@ fi
 die() { err "$*"; exit 1; }
 
 LIB_UT="$(dirname "$(realpath "$0")")/lib-ut"
-for _lib in changelog query status sync registry admin nodes distribute identity; do
+for _lib in changelog query status sync registry admin nodes distribute identity lock; do
     . "$LIB_UT/$_lib.sh"
 done
 
@@ -90,6 +90,9 @@ print_help() {
   printf "  ut commit <repo> <mensaje> <ruta...> -- commit scoped de cambios verificados\n"
   printf "  ut ship <repo>               -- rebase+merge+push y borra la rama\n"
   printf "                                  ej: ut ship clipso\n"
+  printf "  ut lock <repo> [motivo]      -- reserva compartida para este nodo\n"
+  printf "  ut lock --status <repo>     -- consulta dueño, fecha, motivo e ID\n"
+  printf "  ut unlock <repo>            -- libera la reserva (solo dueño)\n"
   printf "\nREGISTRO (repos.tsv, automatico)\n"
   printf "  ut reconcile                 -- adopta clones locales que falten en repos.tsv\n"
   printf "                                  (ut clone registra automaticamente)\n"
@@ -141,7 +144,11 @@ print_help() {
 # y todos ellos leen o escriben repos.tsv.
 [ -f "$TSV" ] || die "repos.tsv not found at $TSV"
 
+_lock_preflight "$CMD" "$@" || exit 1
+
 case "$CMD" in
+    lock)     cmd_lock "$@" ;;
+    unlock)   cmd_unlock "$@" ;;
     new)      cmd_new      "$@" ;;
     sync)     cmd_sync     "$@" ;;
     fetch)    cmd_fetch    "$@" ;;

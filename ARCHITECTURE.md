@@ -34,6 +34,7 @@ two systems are independent and share only the name.
 | `admin.sh` | `cmd_new/create/delete/rename`. Destructive GitHub operations. Also `_tsv_publish()`. |
 | `nodes.sh` | `cmd_machines`. Node listing and machine-state reads via nina + nya. |
 | `distribute.sh` | `cmd_distribute`. Delegates the per-repo transport to `nya run`. Ut keeps the policy (what "install" means, which repo, path resolution); nya owns the fan-out. |
+| `lock.sh` | Explicit remote node reservations, compare-and-swap acquire/release and mutation preflight. |
 | `identity.sh` | `is_local_ip()`, `node_id()`, `_own_devices_ip()` (reads the current node IP from `ts-devices.db`). Node identity helpers. |
 
 ## Entrypoint flow
@@ -41,7 +42,8 @@ two systems are independent and share only the name.
 1. Resolve `$TSV` (from `$UT_HOME` or fallback to repo-local `repos.tsv`).
 2. Source every module in `lib-ut/` (order matters: `changelog` first
    because others call `log_change()`).
-3. Dispatch `$CMD` to the matching `cmd_*` function.
+3. Preflight the entire mutation scope against live origin locks; reads skip this.
+4. Dispatch `$CMD` to the matching `cmd_*` function.
 
 ## Standard flow
 
@@ -139,3 +141,20 @@ missing. Repos cloned before the install get the hook on next run.
 
 See `err.md` for known failure modes: registry drift, node
 unreachable, hook not installed, `_tsv_publish` push failure.
+
+## Shared repo reservation
+
+`lock.sh` stores the reservation as an annotated tag at
+`refs/tags/ut-work-lock` in each repo's origin. Tag objects are created with
+`mktag` pointing to an empty, parentless metadata commit. No development
+commit is published, and no local tag, working tree or index is changed. Creation
+requires an absent remote ref; deletion requires its exact current object
+ID (`--force-with-lease`). No cached tracking ref decides ownership.
+
+Mutation preflight checks all targets before self-update, autostash or
+fan-out. The owner node may work; distribute requires no reservation and
+remote workers recheck before pull/install. Reads stay local except explicit
+lock status. Missing authority or invalid metadata fails closed. An origin
+that is not configured denotes a local-only repo. Explicit unlock, not ship
+or a timer, ends the reservation. Older clients and raw Git/editor activity
+are outside this cooperative guard.

@@ -1,0 +1,182 @@
+#!/usr/bin/env bats
+load helpers
+
+setup() {
+    setup_env
+    _seed_tsv project core d active
+    local path
+    path=$(_seed_clone project)
+    export REMOTE="$BATS_TEST_TMPDIR/origin.git"
+    git init -q --bare "$REMOTE"
+    git -C "$path" remote add origin "$REMOTE"
+    git -C "$path" push -q -u origin main
+    export MACHINE_SEED="$BATS_TEST_TMPDIR/seed"
+    printf 'node-one\n' > "$MACHINE_SEED"
+    . "$LIB_UT/identity.sh"
+    . "$LIB_UT/lock.sh"
+    # Portable node identity independent of /etc/machine-id on Debian.
+    node_id() { cat "$MACHINE_SEED"; }
+    export -f node_id
+}
+
+_ut() { bash "$UT_BIN" "$@"; }
+_other_node() { printf 'node-two\n' > "$MACHINE_SEED"; }
+
+@test "lock: shared state includes owner, reason and date, leaves tree and index unchanged" {
+    local before after
+    before=$(git -C "$UNIX_TOOLKIT_TOOLS/project" rev-parse HEAD)
+    run _ut lock project 'investigate broken Alt+G'
+    [ "$status" -eq 0 ]
+    run _ut lock --status project
+    [ "$status" -eq 0 ]
+    [[ "$output" == *'reason=investigate broken Alt+G'* ]]
+    [[ "$output" == *'created='* ]]
+    [[ "$output" == *"owner="* ]]
+    after=$(git -C "$UNIX_TOOLKIT_TOOLS/project" rev-parse HEAD)
+    [ "$before" = "$after" ]
+    [ -z "$(git -C "$UNIX_TOOLKIT_TOOLS/project" status --porcelain)" ]
+}
+
+@test "lock: another node cannot acquire or unlock; owner can repeat and release" {
+    cmd_lock project repair
+    local oid
+    oid=$(git --git-dir="$REMOTE" rev-parse "$UT_LOCK_REF")
+    cmd_lock project repair
+    [ "$(git --git-dir="$REMOTE" rev-parse "$UT_LOCK_REF")" = "$oid" ]
+    _other_node
+    run cmd_lock project other
+    [ "$status" -ne 0 ]
+    run cmd_unlock project
+    [ "$status" -ne 0 ]
+    printf 'node-one\n' > "$MACHINE_SEED"
+    cmd_unlock project
+    [ -z "$(git ls-remote --refs "$REMOTE" "$UT_LOCK_REF")" ]
+}
+
+@test "lock: CLI blocks foreign branch, commit, ship, sync, push, run and registry operations before mutation" {
+    cmd_lock project repair
+    # CLI uses the same real node identity function on both invocations;
+    # write a foreign lock by overriding the library owner above.
+    local head
+    head=$(git -C "$UNIX_TOOLKIT_TOOLS/project" rev-parse HEAD)
+    for action in 'branch project fix/test' 'commit project message README.md' 'ship project' 'sync project' 'push project' 'unclone project' 'pause project' 'delete project' 'rename project renamed'; do
+        read -ra args <<< "$action"
+        run _ut "${args[@]}"
+        [ "$status" -ne 0 ]
+        [[ "$output" == *blocked* ]]
+    done
+    run _ut run 'touch sentinel' project
+    [ "$status" -ne 0 ]
+    [[ "$output" == *blocked* ]]
+    [ ! -e "$UNIX_TOOLKIT_TOOLS/project/sentinel" ]
+    [ "$(git -C "$UNIX_TOOLKIT_TOOLS/project" rev-parse HEAD)" = "$head" ]
+    grep -q $'project\tcore\td\tactive' "$TSV"
+}
+
+@test "lock: owner can work; distribution blocked even for owner before installer or nya" {
+    cmd_lock project repair
+    run _lock_guard_path project "$UNIX_TOOLKIT_TOOLS/project"
+    [ "$status" -eq 0 ]
+    run _lock_guard_path project "$UNIX_TOOLKIT_TOOLS/project" none
+    [ "$status" -ne 0 ]
+    run _ut distribute --install project
+    [ "$status" -ne 0 ]
+    [[ "$output" == *blocked* ]]
+}
+
+@test "lock: unreachable origin fails closed while local reads remain available" {
+    git -C "$UNIX_TOOLKIT_TOOLS/project" remote set-url origin "$REMOTE-missing"
+    run _ut branch project fix/test
+    [ "$status" -ne 0 ]
+    [[ "$output" == *'cannot verify remote lock'* ]]
+    run _ut diff project
+    [ "$status" -eq 0 ]
+    run _ut path project
+    [ "$status" -eq 0 ]
+}
+
+@test "lock: forced recovery requires exact current lock id" {
+    cmd_lock project repair
+    _other_node
+    run cmd_unlock project --force wrong
+    [ "$status" -ne 0 ]
+    local oid
+    oid=$(git --git-dir="$REMOTE" rev-parse "$UT_LOCK_REF")
+    cmd_unlock project --force "$oid"
+    [ -z "$(git ls-remote --refs "$REMOTE" "$UT_LOCK_REF")" ]
+}
+
+@test "lock: competing creates have one winner and cannot replace the tag" {
+    # Independent processes/nodes racing against the same bare remote.
+    (node_id() { echo first; }; cmd_lock project first) > "$TMPDIR/first.log" 2>&1 &
+    first=$!
+    (node_id() { echo second; }; cmd_lock project second) > "$TMPDIR/second.log" 2>&1 &
+    second=$!
+    wins=0
+    if wait "$first"; then wins=$((wins+1)); fi
+    if wait "$second"; then wins=$((wins+1)); fi
+    [ "$wins" -eq 1 ]
+    _lock_read "$UNIX_TOOLKIT_TOOLS/project" "$REMOTE"
+    [[ "$(_lock_owner)" == first || "$(_lock_owner)" == second ]]
+}
+
+@test "lock: real CLI owner can branch, commit and ship without releasing reservation" {
+    _ut lock project repair
+    run _ut branch project fix/owner
+    [ "$status" -eq 0 ]
+    printf 'changed\n' > "$UNIX_TOOLKIT_TOOLS/project/README.md"
+    run _ut commit project 'fix: repair' README.md
+    [ "$status" -eq 0 ]
+    run _ut ship project
+    [ "$status" -eq 0 ]
+    [ -n "$(git ls-remote --refs "$REMOTE" "$UT_LOCK_REF")" ]
+    run _ut unlock project
+    [ "$status" -eq 0 ]
+}
+
+@test "lock: entire bulk scope checked before running on an unlocked repo" {
+    _seed_tsv other core d active
+    _seed_clone other >/dev/null
+    cmd_lock project repair
+    run _ut run 'touch sentinel' other,project
+    [ "$status" -ne 0 ]
+    [ ! -e "$UNIX_TOOLKIT_TOOLS/other/sentinel" ]
+    [ ! -e "$UNIX_TOOLKIT_TOOLS/project/sentinel" ]
+}
+
+@test "lock: remote worker refuses a lock before pull or install" {
+    . "$LIB_UT/distribute.sh"
+    # A remote worker launched earlier must recheck the authority itself.
+    cmd_lock project repair
+    printf 'echo ran > "$HOME/installer-ran"\n' > "$UNIX_TOOLKIT_TOOLS/project/install.sh"
+    # Emulate remote ut path; the generated worker only needs path here.
+    cat > "$BIN/ut" <<'STUB'
+#!/usr/bin/env bash
+[ "$1" = path ] || exit 1
+printf '%s/project\n' "$UNIX_TOOLKIT_TOOLS"
+STUB
+    chmod +x "$BIN/ut"
+    local worker
+    worker=$(_distribute_remote_cmd project 1)
+    run bash -c "$worker"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *'repo locked'* ]]
+    [ ! -e "$HOME/installer-ran" ]
+}
+
+@test "lock: node without a clone cannot delete a remotely locked repo" {
+    cmd_lock project repair
+    git config --global url."$REMOTE".insteadOf git@github.com:u/project.git
+    mv "$UNIX_TOOLKIT_TOOLS/project" "$TMPDIR/removed-clone"
+    run _ut delete project
+    [ "$status" -ne 0 ]
+    [[ "$output" == *blocked* ]]
+    [ -n "$(git ls-remote --refs "$REMOTE" "$UT_LOCK_REF")" ]
+}
+
+@test "lock: reservation publishes no development history or files" {
+    cmd_lock project repair
+    oid=$(git --git-dir="$REMOTE" rev-parse "$UT_LOCK_REF^{commit}")
+    [ -z "$(git --git-dir="$REMOTE" ls-tree "$oid")" ]
+    [ "$(git --git-dir="$REMOTE" rev-list --count "$oid")" -eq 1 ]
+}

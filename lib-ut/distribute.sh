@@ -43,6 +43,8 @@ _distribute_remote_cmd() {
     printf '    rpath="$(ut path %s)"\n' "$_drc_repo"
     printf 'fi\n'
     printf 'cd "$rpath"\n'
+    printf '_ut_lock="$(git ls-remote --refs origin refs/tags/ut-work-lock)"\n'
+    printf '[ -z "$_ut_lock" ] || { echo "repo locked; unlock before distribution" >&2; exit 1; }\n'
     printf 'git pull --rebase origin main\n'
     # Record this node's post-pull HEAD in its own .ut-nodes/<alias>.tsv.
     # Inline (no new ut subcommand): resolves alias from the node's own
