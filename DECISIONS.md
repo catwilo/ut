@@ -5,6 +5,25 @@ Newest first. Add an entry whenever a non-obvious choice is made.
 
 ---
 
+## 2026-11-30 -- Make status local-first and read-only by default
+
+**Context.** `ut status` pulled its own registry and the global miko task
+repository, fetched every local repo, queried GitHub, and probed nodes on
+every run. That made a read-only report slow and let stale manifests from
+suspended nodes look like live failures.
+
+**Decision.** Default `ut status` reads only local clones and cached refs.
+`--refresh` (with `--remote` as a compatibility alias) opts into origin
+fetches, authenticated GitHub drift checks, and status probes for Nina's
+active nodes. Missing clones are reported once and skipped. Status never
+pulls `repos.tsv` or `.tasks`.
+
+**Consequence.** Routine status is fast and has no network or task-store
+side effects. Live comparisons are explicit; their cost and freshness are
+visible in the invocation.
+
+---
+
 ## 2026-09-13 -- Forbid stderr suppression, allow --no-verify for registry self-commit
 
 **Context.** `_tsv_publish` (admin.sh) silently failed for a long time:

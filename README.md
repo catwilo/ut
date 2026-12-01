@@ -35,7 +35,8 @@ conventions; `--help` is the reference for exact flags and arguments.
     ut list cloud              only repos that exist on GitHub
     ut list shared             repos on GitHub shared with the user (collaborator)
     ut list orphans            local clones not in repos.tsv
-    ut status                  git state per repo (dirty/ahead/behind/branch)
+    ut status [--refresh] [repo|--all]  local snapshot (cached refs; no network)
+    ut status --refresh [repo|--all]    fetch origins and compare active nodes
     ut diff                    uncommitted changes across all repos
     ut fetch                   fetch all remotes
 

@@ -28,7 +28,7 @@ two systems are independent and share only the name.
 |---|---|
 | `changelog.sh` | `log_change()`. Appends distribute/install events. |
 | `query.sh` | Repo listing/filtering by tag or name (`repos_for_target()`). **`repo_dir()`** is the single source of truth for resolving a repo's on-disk path; **`cmd_path()`** exposes it as `ut path <repo>` for scripts and remote distribute. |
-| `status.sh` | `cmd_status()`. Git state: fetch, snapshots local+remote, diff. |
+| `status.sh` | `cmd_status()`. Local read-only snapshot by default; `--refresh` fetches origins and compares active nodes. |
 | `sync.sh` | `cmd_sync()`. Pulls all repos, self-updates ut. |
 | `registry.sh` | `cmd_reconcile/untrack/unclone/tag/pause/resume/archive/info`. Edits repos.tsv; auto-registers clones. |
 | `admin.sh` | `cmd_new/create/delete/rename`. Destructive GitHub operations. Also `_tsv_publish()`. |
@@ -88,16 +88,16 @@ two systems are independent and share only the name.
 
 ## Status report
 
-`ut status [repo]` runs per repo:
+`ut status [repo|--all]` is a local, read-only snapshot. It uses existing
+remote-tracking refs and never pulls registries, syncs miko tasks, calls
+GitHub, fetches repos, or opens SSH sessions. Repos missing locally are
+listed once and skipped.
 
-1. Pull the ut repo itself (refresh registry).
-2. `git fetch origin` in the target repo.
-3. Snapshot local: `status --short`, `branch -v --no-merged main`,
-   `log --oneline -5`.
-4. Snapshot each remote node via `nya` (same commands).
-5. Diff local vs each remote. Report clean / diff / unreachable.
-
-Snapshots live in `$TMPDIR/ut-status/<repo>/`, cleaned after report.
+Use `ut status --refresh [repo|--all]` when live data is needed. It fetches
+only cloned repos with an `origin`, checks GitHub only when authenticated,
+and compares only nodes Nina currently marks active. `--remote` remains an
+alias for `--refresh`. It does not update `repos.tsv` or `.tasks`; those
+have their own explicit sync commands.
 
 ## Multi-node distribution
 
