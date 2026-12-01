@@ -38,7 +38,7 @@ done
 
 [ $# -gt 0 ] && { CMD="$1"; shift; } || CMD=""
 case "$CMD" in -h|--help|help) CMD="" ;; esac
-print_help() {
+_print_help_text() {
   printf "\nut -- gestor de repos de unix-toolkit-tools\n\n"
   printf "  Cada comando ejecuta una secuencia git completa y muestra el cmd\n"
   printf "  exacto que corrio. Mas rapido y seguro que git manual: un solo\n"
@@ -132,6 +132,23 @@ print_help() {
   printf "  6. [PREGUNTA] sincronizar tareas de miko ahora? [y/N]\n"
   printf "     y -> miko sync\n"
   printf "     N -> continuar sin sync\n\n"
+}
+
+print_help() {
+    local line syntax description
+    _print_help_text | while IFS= read -r line; do
+        case "$line" in
+            ut\ --*|[A-Z]*)
+                printf '%s%s%s%s\n' "$B" "$C" "$line" "$Z"
+                ;;
+            '  ut '*)
+                syntax=${line%% --*}
+                description=${line#"$syntax"}
+                printf '%s%s%s%s%s\n' "$B" "$G" "$syntax" "$Z" "$description"
+                ;;
+            *) printf '%s\n' "$line" ;;
+        esac
+    done
 }
 
 [ -z "$CMD" ] && { print_help; exit 0; }

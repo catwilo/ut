@@ -217,7 +217,8 @@ repo, clipboard or remote node is modified.
 ## Output
 
 Status labels have a consistent palette: green `[OK]`, yellow `[WARN]`
-and `[LOCKED]`, red `[ERROR]`, cyan `[INFO]`. Headings are bold. Labels
+and `[LOCKED]`, red `[ERROR]`, cyan `[INFO]`. Help headings are bold cyan and command syntax is bold green; descriptions
+use the terminal default color. Labels
 remain readable without color. Lock reports separate the repo, owner, UTC
 date, reason and recovery ID; internal nonces are omitted from display.
 
