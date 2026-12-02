@@ -76,3 +76,4 @@ desktop	tool,env	Shared desktop environment for Debian and Termux	active	catwilo
 byorun	tool,cli,core	Run local commands in temporary Byobu panes	active	catwilo	/home/u/unix-toolkit-tools/byorun
 gaopy	tool,cli,core	Python migration of GAO CLI	active	catwilo	
 cora	tool	CLI de cuadernos y bitacoras personales	active	catwilo	/data/data/com.termux/files/home/unix-toolkit-tools/cora
+sync-core	tool	Shared node synchronization engine for toolkit tools	active	catwilo	
