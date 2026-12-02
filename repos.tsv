@@ -79,3 +79,4 @@ cora	tool,core	CLI de cuadernos y bitacoras personales	active	catwilo	/data/data
 sync-core	tool,core	Shared node synchronization engine for toolkit tools	active	catwilo	
 play-confirm	tool,cli,core	Standalone confirmation sound command for toolkit tools	active	catwilo	
 asctan	tool	Lightweight ASCII terminal animations	active	catwilo	/home/u/unix-toolkit-tools/asctan/asctan
+ito	tool	Agenda, countdown timers, habit tracking, and personal journal	active	catwilo	
