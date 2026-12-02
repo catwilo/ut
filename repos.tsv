@@ -77,4 +77,3 @@ byorun	tool,cli,core	Run local commands in temporary Byobu panes	active	catwilo	
 gaopy	tool,cli,core	Python migration of GAO CLI	active	catwilo	
 cora	tool,core	CLI de cuadernos y bitacoras personales	active	catwilo	/data/data/com.termux/files/home/unix-toolkit-tools/cora
 sync-core	tool,core	Shared node synchronization engine for toolkit tools	active	catwilo	
-cora-data	core	Private notebook data store for Cora	active	catwilo	
