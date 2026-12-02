@@ -70,10 +70,27 @@ _other_node() { printf 'node-two\n' > "$MACHINE_SEED"; }
     [[ "$output" == *'reason=investigate broken Alt+G'* ]]
     [[ "$output" == *'created='* ]]
     [[ "$output" == *"owner="* ]]
-    [[ "$output" == *"owner=node-one (node-one-alias)"* ]]
+    [[ "$output" == *"owner=node-one-alias"* ]]
     after=$(git -C "$UNIX_TOOLKIT_TOOLS/project" rev-parse HEAD)
     [ "$before" = "$after" ]
     [ -z "$(git -C "$UNIX_TOOLKIT_TOOLS/project" status --porcelain)" ]
+}
+
+@test "lock: Nina resolves old reservations and unknown owners show no node ID" {
+    export NODES_DB="$BATS_TEST_TMPDIR/nodes.db"
+    node_alias() { :; }
+    run cmd_lock project repair
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"locked by unknown node"* ]]
+    printf "alias: other\nnode_id: node-two\n\nnode_id: node-one\nalias: db1\n" > "$NODES_DB"
+    run cmd_lock --status project
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"owner=db1"* ]]
+    [[ "$output" != *"node-one"* ]]
+    _other_node
+    run cmd_lock project repair
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"owner=db1"* ]]
 }
 
 @test "lock: another node cannot acquire or unlock; owner can repeat and release" {

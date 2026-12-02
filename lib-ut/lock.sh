@@ -28,17 +28,32 @@ _lock_read() {
 _lock_owner() { printf '%s\n' "$_lock_body" | sed -n '1s/^owner=//p'; }
 _lock_alias() { printf '%s\n' "$_lock_body" | awk -F= '$1=="owner_alias" {print $2; exit}'; }
 
+# Resolve even old reservations through the local Nina registry.
+_lock_nina_alias() {
+    local db="${NODES_DB:-$HOME/.nina-registry/nodes.db}"
+    [ -r "$db" ] || return 0
+    awk -v id="$1" '
+        BEGIN { RS=""; FS="\n" }
+        {
+            alias = ""; owner = ""
+            for (i = 1; i <= NF; i++) {
+                if (index($i, "alias: ") == 1) alias = substr($i, 8)
+                if (index($i, "node_id: ") == 1) owner = substr($i, 10)
+            }
+            if (owner == id && alias != "") { print alias; exit }
+        }
+    ' "$db"
+}
+
 _lock_report() {
     local yellow="${Y:-}" reset="${Z:-}"
     [ -t 1 ] || { yellow=''; reset=''; }
     printf '%b[LOCKED]%b %s locked\n' "$yellow" "$reset" "$1"
     printf '  id=%s\n' "$_lock_oid"
-    local owner alias
-    owner=$(_lock_owner)
-    alias=$(_lock_alias)
-    printf '  owner=%s' "$owner"
-    if [ -n "$alias" ]; then printf ' (%s)' "$alias"; fi
-    printf '\n'
+    local alias
+    alias=$(_lock_nina_alias "$(_lock_owner)")
+    if [ -z "$alias" ]; then alias=$(_lock_alias); fi
+    printf '  owner=%s\n' "${alias:-unknown node}"
     # Keep recovery details readable; nonce is internal acquisition data.
     printf '%s\n' "$_lock_body" | while IFS= read -r field; do
         case "$field" in created=*|reason=*) printf '  %s\n' "$field" ;; esac
@@ -151,7 +166,8 @@ cmd_lock() {
     fi
     owner=$(node_id)
     local owner_alias
-    owner_alias=$(node_alias || true)
+    owner_alias=$(_lock_nina_alias "$owner")
+    if [ -z "$owner_alias" ]; then owner_alias=$(node_alias || true); fi
     [ -n "$owner" ] || die 'cannot resolve node identity'
     if [ -n "$_lock_oid" ]; then
         _lock_report "$repo"
@@ -170,7 +186,7 @@ cmd_lock() {
     git -C "$path" push "--force-with-lease=$UT_LOCK_REF:" "$url" "$object:$UT_LOCK_REF" || {
         err "$repo: lock acquisition rejected; inspect with 'ut lock --status $repo'"; return 1;
     }
-    ok "$repo locked by $owner: $reason"
+    ok "$repo locked by ${owner_alias:-unknown node}: $reason"
 }
 
 cmd_unlock() {
