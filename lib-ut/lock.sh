@@ -28,21 +28,9 @@ _lock_read() {
 _lock_owner() { printf '%s\n' "$_lock_body" | sed -n '1s/^owner=//p'; }
 _lock_alias() { printf '%s\n' "$_lock_body" | awk -F= '$1=="owner_alias" {print $2; exit}'; }
 
-# Resolve even old reservations through the local Nina registry.
+# Resolve any registered node ID through Nina.
 _lock_nina_alias() {
-    local db="${NODES_DB:-$HOME/.nina-registry/nodes.db}"
-    [ -r "$db" ] || return 0
-    awk -v id="$1" '
-        BEGIN { RS=""; FS="\n" }
-        {
-            alias = ""; owner = ""
-            for (i = 1; i <= NF; i++) {
-                if (index($i, "alias: ") == 1) alias = substr($i, 8)
-                if (index($i, "node_id: ") == 1) owner = substr($i, 10)
-            }
-            if (owner == id && alias != "") { print alias; exit }
-        }
-    ' "$db"
+    nina identity alias "$1"
 }
 
 _lock_report() {

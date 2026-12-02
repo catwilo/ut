@@ -35,7 +35,7 @@ two systems are independent and share only the name.
 | `nodes.sh` | `cmd_machines`. Node listing and machine-state reads via nina + nya. |
 | `distribute.sh` | `cmd_distribute`. Delegates the per-repo transport to `nya run`. Ut keeps the policy (what "install" means, which repo, path resolution); nya owns the fan-out. |
 | `lock.sh` | Explicit remote node reservations, Nina alias metadata, compare-and-swap acquire/release and mutation preflight. |
-| `identity.sh` | Nina node ID and alias resolution for repository locks. |
+| `identity.sh` | Calls `nina identity show` for the local node ID and alias. |
 
 ## Entrypoint flow
 

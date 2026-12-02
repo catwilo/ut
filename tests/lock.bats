@@ -13,6 +13,13 @@ setup() {
     export MACHINE_SEED="$BATS_TEST_TMPDIR/seed"
     printf 'node-one\n' > "$MACHINE_SEED"
     . "$LIB_UT/identity.sh"
+    nina() {
+        case "$1 $2" in
+            "identity show") printf "%s node-one-alias\n" "${NINA_TEST_ID:-$(cat "$MACHINE_SEED")}" ;;
+            "identity alias") awk -v id="$3" 'BEGIN { RS=""; FS="\n" } { alias=""; owner=""; for (i=1;i<=NF;i++) { if (index($i,"alias: ")==1) alias=substr($i,8); if (index($i,"node_id: ")==1) owner=substr($i,10) } if (owner==id) { print alias; exit } }' "$NODES_DB" ;;
+        esac
+    }
+    export -f nina
     . "$LIB_UT/lock.sh"
     # Portable node identity independent of /etc/machine-id on Debian.
     node_id() { cat "$MACHINE_SEED"; }
@@ -111,8 +118,8 @@ _other_node() { printf 'node-two\n' > "$MACHINE_SEED"; }
 
 @test "lock: CLI blocks foreign branch, commit, ship, sync, push, run and registry operations before mutation" {
     cmd_lock project repair
-    # CLI uses the same real node identity function on both invocations;
-    # write a foreign lock by overriding the library owner above.
+    # Simulate a different Nina identity for the CLI process.
+    export NINA_TEST_ID=other
     local head
     head=$(git -C "$UNIX_TOOLKIT_TOOLS/project" rev-parse HEAD)
     for action in 'branch project fix/test' 'commit project message README.md' 'ship project' 'sync project' 'push project' 'unclone project' 'pause project' 'delete project' 'rename project renamed'; do
@@ -195,6 +202,7 @@ _other_node() { printf 'node-two\n' > "$MACHINE_SEED"; }
     _seed_tsv other core d active
     _seed_clone other >/dev/null
     cmd_lock project repair
+    export NINA_TEST_ID=other
     run _ut run 'touch sentinel' other,project
     [ "$status" -ne 0 ]
     [ ! -e "$UNIX_TOOLKIT_TOOLS/other/sentinel" ]
