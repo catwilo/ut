@@ -30,6 +30,14 @@ setup() {
     [[ "$output" != *"bash install.sh"* ]]
 }
 
+@test "distribute reports a clear recovery when sync-core is missing" {
+    run _distribute_remote_cmd myrepo 0 expected
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"sync-core is required but missing"* ]]
+    [[ "$output" == *"rerun nodorin bootstrap or install sync-core with ut"* ]]
+    [[ "$output" != *"nodorin bootstrap --tools-only"* ]]
+}
+
 @test "distribute refuses open branches before running local install" {
     local dir
     dir="$(_seed_clone blocked)"

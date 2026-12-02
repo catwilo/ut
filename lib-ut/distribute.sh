@@ -53,7 +53,7 @@ _distribute_remote_cmd() {
     printf '_ut_branch="$(git symbolic-ref --quiet --short HEAD)" || _ut_branch=""\n'
     printf '[ "$_ut_branch" = main ] || { echo "distribution requires checked-out main" >&2; exit 1; }\n'
     printf '_ut_core="$(ut path sync-core)/lib-sync-core/sync.sh"\n'
-    printf '[ -r "$_ut_core" ] || { echo "sync-core is required: $_ut_core; run nodorin bootstrap --tools-only" >&2; exit 1; }\n'
+    printf '[ -r "$_ut_core" ] || { echo "sync-core is required but missing at $_ut_core; rerun nodorin bootstrap or install sync-core with ut, then retry" >&2; exit 1; }\n'
     printf '_ut_h="$(bash -c '\'' . "$1" && sc_settle "$2" main'\'' _ "$_ut_core" "$rpath")"\n'
     printf '[ "$_ut_h" = "%s" ] || { echo "origin/main changed during distribution; retry" >&2; exit 1; }\n' "$_drc_commit"
     # Record this node's post-pull HEAD in its own .ut-nodes/<alias>.tsv.
