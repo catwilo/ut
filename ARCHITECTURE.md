@@ -59,6 +59,8 @@ two systems are independent and share only the name.
 - **`main` is always the merge target.** `ut ship` rebases onto
   `origin/main`, merges there, pushes, deletes the source branch. No
   other branch is ever a merge target for ship.
+- **Distribute only after shipping.** Before any local install or remote fan-out,
+  ut checks local branch refs and refuses while a branch besides main remains.
 - **The pre-commit hook blocks direct commits on main/master.** Only
   `--no-verify` with a documented reason (ut's own registry self-update,
   first-ever commit on a fresh repo) bypasses it. See DECISIONS.

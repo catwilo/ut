@@ -99,6 +99,17 @@ _distribute_one() {
     _target="$(repo_dir "$_do_repo")"
     [ -e "$_target/.git" ] || die "$_do_repo not cloned at $_target"
 
+    _open_branches=""
+    while IFS= read -r _branch; do
+        [ -z "$_branch" ] && continue
+        [ "$_branch" = "main" ] && continue
+        _open_branches="${_open_branches}${_open_branches:+, }$_branch"
+    done < <(git -C "$_target" for-each-ref --format='%(refname:short)' refs/heads)
+    if [ -n "$_open_branches" ]; then
+        die "$_do_repo has open branches: $_open_branches
+Ship them with 'ut ship $_do_repo' before distributing."
+    fi
+
     if [ "$_do_install" = "1" ]; then
         if [ -f "$_target/install.sh" ]; then
             info "cmd: bash \"$_target/install.sh\""

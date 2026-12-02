@@ -29,3 +29,19 @@ setup() {
     [ "$status" -eq 0 ]
     [[ "$output" != *"bash install.sh"* ]]
 }
+
+@test "distribute refuses open branches before running local install" {
+    local dir
+    dir="$(_seed_clone blocked)"
+    _seed_tsv blocked tool test active
+    _reload_cache
+    git -C "$dir" branch fix/pending
+    printf '#!/usr/bin/env bash\n: > "$HOME/install-ran"\n' > "$dir/install.sh"
+
+    run cmd_distribute --install blocked
+
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"open branches: fix/pending"* ]]
+    [[ "$output" == *"ut ship blocked"* ]]
+    [ ! -e "$HOME/install-ran" ]
+}

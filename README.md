@@ -143,6 +143,9 @@ through the `repo_dir` helper (lib-ut/query.sh).
     ut distribute <repo>       pull repo on all reachable remote nodes
     ut distribute --install <repo>  pull + run install.sh local and remote
 
+Distribute only after shipping the repo: ut refuses while any local branch besides
+main remains.
+
 #### distribute display modes
 
 Ut delegates the transport to `nya`. The display mode is chosen by nya's
