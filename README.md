@@ -144,7 +144,11 @@ through the `repo_dir` helper (lib-ut/query.sh).
     ut distribute --install <repo>  pull + run install.sh local and remote
 
 Distribute only after shipping the repo: ut refuses while any local branch besides
-main remains.
+main remains. Local main must match the published origin/main. Each target
+node uses the registered sync-core checkout (core tag) to fast-forward a
+clean main and verify the published commit before installation. Modified,
+ahead, or diverged checkouts fail without rebasing. Local installation
+also requires a clean checkout of the published main.
 
 #### distribute display modes
 

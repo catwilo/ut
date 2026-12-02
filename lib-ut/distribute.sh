@@ -2,7 +2,7 @@
 # lib-ut/distribute.sh -- distribucion a nodos via nya.
 #
 # RESPONSABILIDAD UNICA: armar el comando remoto por repo (resolucion
-# de path, pull, install opcional) y delegarlo al orquestador de nodos
+# de path, fast-forward, install opcional) y delegarlo al orquestador de nodos
 # (nya run). Ut retiene su politica; nya retiene el transporte.
 #
 # Modelo:
@@ -23,17 +23,17 @@
 # repos_for_target).
 
 # ---------------------------------------------------------------------------
-# _distribute_remote_cmd <repo> <do_install> [lock_oid]
+# _distribute_remote_cmd <repo> <do_install> <expected_commit> [lock_oid]
 #   Arma el comando remoto que hace todo el trabajo por nodo:
 #     1. resolver path con `ut path <repo>`; si no existe, `ut install`.
-#     2. cd al path y `git pull --rebase origin main`.
+#     2. verificar el lock y actualizar main con sync-core.
 #     3. si do_install=1 y hay install.sh, correrlo. Si el repo declara
 #        .ut-install-root, correr con sudo. Sin TTY, sudo falla rapido
 #        (mensaje claro) en vez de colgarse.
 #   El comando va al worker de nya tal cual (nya no lo interpreta).
 # ---------------------------------------------------------------------------
 _distribute_remote_cmd() {
-    _drc_repo="$1" _drc_install="$2" _drc_lock_oid="${3:-}"
+    local _drc_repo="$1" _drc_install="$2" _drc_commit="$3" _drc_lock_oid="${4:-}"
 
     printf 'set -e\n'
     printf 'export PATH="$HOME/.local/bin:$PATH"\n'
@@ -50,7 +50,12 @@ _distribute_remote_cmd() {
     else
         printf '[ -z "$_ut_lock" ] || { echo "repo locked; refusing distribution" >&2; exit 1; }\n'
     fi
-    printf 'git pull --rebase origin main\n'
+    printf '_ut_branch="$(git symbolic-ref --quiet --short HEAD)" || _ut_branch=""\n'
+    printf '[ "$_ut_branch" = main ] || { echo "distribution requires checked-out main" >&2; exit 1; }\n'
+    printf '_ut_core="$(ut path sync-core)/lib-sync-core/sync.sh"\n'
+    printf '[ -r "$_ut_core" ] || { echo "sync-core is required: $_ut_core" >&2; exit 1; }\n'
+    printf '_ut_h="$(bash -c '"'"'. "$1" && sc_settle "$2" main'"'"' _ "$_ut_core" "$rpath")"\n'
+    printf '[ "$_ut_h" = "%s" ] || { echo "origin/main changed during distribution; retry" >&2; exit 1; }\n' "$_drc_commit"
     # Record this node's post-pull HEAD in its own .ut-nodes/<alias>.tsv.
     # Inline (no new ut subcommand): resolves alias from the node's own
     # nina status and appends. Never fails the worker. The nested printf
@@ -61,7 +66,6 @@ _distribute_remote_cmd() {
     printf '  # orphan manifest no reader can match. Skip instead.\n'
     printf '  if [ -n "$_ut_a" ] && [ "$_ut_a" != "-" ]; then\n'
     printf '    mkdir -p "$HOME/.tasks/.ut-nodes"\n'
-    printf '    _ut_h="$(git rev-parse HEAD)"\n'
     printf '    _ut_t="$(date +%%s)"\n'
     printf '    _ut_f="$HOME/.tasks/.ut-nodes/$_ut_a.tsv"\n'
     printf '    [ -f "$_ut_f" ] && { awk -v r="%s" '"'"'$1 != r'"'"' "$_ut_f" > "$_ut_f.tmp" && mv -f "$_ut_f.tmp" "$_ut_f"; }\n' "$_drc_repo"
@@ -92,6 +96,7 @@ _distribute_remote_cmd() {
 # ---------------------------------------------------------------------------
 _distribute_one() {
     _do_repo="$1" _do_install="$2" _do_mode="$3"
+    local _published _local_main _checkout _dirty
 
     case "$_do_install" in 0|1) ;; *) die "_distribute_one: _do_install must be 0 or 1, got: $_do_install" ;; esac
     case "$_do_mode" in auto|mix|panes|quiet) ;; *) die "_distribute_one: _do_mode must be auto, mix, panes or quiet, got: $_do_mode" ;; esac
@@ -110,7 +115,24 @@ _distribute_one() {
 Ship them with 'ut ship $_do_repo' before distributing."
     fi
 
+    _published="$(git -C "$_target" ls-remote --exit-code --refs origin refs/heads/main)" || {
+        err "$_do_repo: could not read published origin/main"
+        return 1
+    }
+    _published="${_published%%$'\t'*}"
+    _local_main="$(git -C "$_target" rev-parse --verify refs/heads/main)" || return 1
+    if [ "$_local_main" != "$_published" ]; then
+        err "$_do_repo: local main differs from origin/main; sync or ship before distributing"
+        return 1
+    fi
+
     if [ "$_do_install" = "1" ]; then
+        _checkout="$(git -C "$_target" symbolic-ref --quiet --short HEAD)" || _checkout=""
+        _dirty="$(git -C "$_target" status --porcelain)" || return 1
+        if [ "$_checkout" != main ] || [ -n "$_dirty" ]; then
+            err "$_do_repo: local installation requires a clean main checkout"
+            return 1
+        fi
         if [ -f "$_target/install.sh" ]; then
             info "cmd: bash \"$_target/install.sh\""
             info "running install.sh on local..."
@@ -124,7 +146,7 @@ Ship them with 'ut ship $_do_repo' before distributing."
         fi
     fi
 
-    _remote_cmd="$(_distribute_remote_cmd "$_do_repo" "$_do_install" "${UT_DISTRIBUTE_LOCK_OID:-}")"
+    _remote_cmd="$(_distribute_remote_cmd "$_do_repo" "$_do_install" "$_published" "${UT_DISTRIBUTE_LOCK_OID:-}")"
 
     # Delegar a nya. Si _do_mode=auto, no pasamos --mode: nya aplica su
     # auto-deteccion (CLIPSO_ACTIVE + TMUX + TTY). Si el invocador fijo

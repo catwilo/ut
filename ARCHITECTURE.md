@@ -111,10 +111,13 @@ the transport**.
 
 Flow:
 
-1. Ut runs `install.sh` locally when `--install` is set.
-2. Ut builds the remote command per repo: resolve path via
-   `ut path <repo>` (fall back to `ut install <repo>`), `cd` + `git pull
-   --rebase origin main`, and `bash install.sh` when `--install`.
+1. Ut reads the published origin/main commit and compares it with local
+   main. With --install it requires a clean main checkout and runs install.sh.
+2. The remote worker resolves the repo via ut path (falling back to clone)
+   and checks the lock. It loads sc_settle from the registered sync-core
+   checkout. The worker requires main, fast-forwards a clean checkout, and
+   verifies its HEAD against the published commit chosen by the caller
+   before recording it or invoking install.sh.
 3. Ut invokes `nya run [--mode M] @all -- "<remote cmd>"`. Nya resolves
    the target list (excluding the local node), picks the display mode
    from context, and returns the aggregate exit code.

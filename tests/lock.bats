@@ -186,21 +186,36 @@ _other_node() { printf 'node-two\n' > "$MACHINE_SEED"; }
     # A remote worker launched earlier must recheck the authority itself.
     cmd_lock project repair
     printf 'echo ran > "$HOME/installer-ran"\n' > "$UNIX_TOOLKIT_TOOLS/project/install.sh"
+    local project="$UNIX_TOOLKIT_TOOLS/project"
+    git -C "$project" add install.sh
+    git -C "$project" commit -qm 'add installer'
+    git -C "$project" push -q origin main
+    export TEST_SYNC_CORE="$REPO/../sync-core"
     # Emulate remote ut path; the generated worker only needs path here.
     cat > "$BIN/ut" <<'STUB'
 #!/usr/bin/env bash
 [ "$1" = path ] || exit 1
-printf '%s/project\n' "$UNIX_TOOLKIT_TOOLS"
+case "$2" in
+    project) printf '%s/project\n' "$UNIX_TOOLKIT_TOOLS" ;;
+    sync-core) printf '%s\n' "$TEST_SYNC_CORE" ;;
+    *) exit 1 ;;
+esac
 STUB
     chmod +x "$BIN/ut"
-    local worker lock_oid
+    local worker lock_oid expected
+    expected=$(git -C "$project" rev-parse HEAD)
     lock_oid=$(git --git-dir="$REMOTE" rev-parse "$UT_LOCK_REF")
-    worker=$(_distribute_remote_cmd project 1 "different-lock-id")
+    worker=$(_distribute_remote_cmd project 1 "$expected" "different-lock-id")
     run bash -c "$worker"
     [ "$status" -ne 0 ]
     [[ "$output" == *'repo lock changed'* ]]
     [ ! -e "$HOME/installer-ran" ]
-    worker=$(_distribute_remote_cmd project 1 "$lock_oid")
+    worker=$(_distribute_remote_cmd project 1 unexpected "$lock_oid")
+    run bash -c "$worker"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *'origin/main changed'* ]]
+    [ ! -e "$HOME/installer-ran" ]
+    worker=$(_distribute_remote_cmd project 1 "$expected" "$lock_oid")
     run bash -c "$worker"
     [ "$status" -eq 0 ]
     [ -e "$HOME/installer-ran" ]
