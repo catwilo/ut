@@ -113,7 +113,7 @@ USO DIARIO / lo mas usado
   ut diff [repo|--all]          -- cambios locales pendientes
   ut lock                      -- lista repos con bloqueo en sus remotos
   ut lock <repo> [motivo]      -- reserva el repo para este nodo
-  ut lock --status <repo>      -- dueño, fecha, motivo e ID del bloqueo
+  ut lock --status <repo>      -- nodo dueño, fecha, motivo e ID del bloqueo
   ut branch <repo> <rama>      -- pull + rebase + rama, con autostash
   ut commit <repo> '<msg>' <ruta...> -- guarda cambios verificados
   ut ship <repo>               -- rebase + merge + push a main

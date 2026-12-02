@@ -63,7 +63,7 @@ for code. Global sync is for explicit manual use.
 
     ut lock                           list locked repos across the registry
     ut lock <repo> [reason]           reserve a repo for this node
-    ut lock --status <repo>           show owner, UTC date, reason and lock ID
+    ut lock --status <repo>           show owner node alias, UTC date, reason and lock ID
     ut unlock <repo>                  release this node's reservation
     ut unlock <repo> --force <lock-id> recover an abandoned reservation explicitly
 

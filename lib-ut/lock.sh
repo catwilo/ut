@@ -26,15 +26,22 @@ _lock_read() {
 }
 
 _lock_owner() { printf '%s\n' "$_lock_body" | sed -n '1s/^owner=//p'; }
+_lock_alias() { printf '%s\n' "$_lock_body" | awk -F= '$1=="owner_alias" {print $2; exit}'; }
 
 _lock_report() {
     local yellow="${Y:-}" reset="${Z:-}"
     [ -t 1 ] || { yellow=''; reset=''; }
     printf '%b[LOCKED]%b %s locked\n' "$yellow" "$reset" "$1"
     printf '  id=%s\n' "$_lock_oid"
+    local owner alias
+    owner=$(_lock_owner)
+    alias=$(_lock_alias)
+    printf '  owner=%s' "$owner"
+    if [ -n "$alias" ]; then printf ' (%s)' "$alias"; fi
+    printf '\n'
     # Keep recovery details readable; nonce is internal acquisition data.
     printf '%s\n' "$_lock_body" | while IFS= read -r field; do
-        case "$field" in owner=*|created=*|reason=*) printf '  %s\n' "$field" ;; esac
+        case "$field" in created=*|reason=*) printf '  %s\n' "$field" ;; esac
     done
 }
 
@@ -143,6 +150,8 @@ cmd_lock() {
         return 0
     fi
     owner=$(node_id)
+    local owner_alias
+    owner_alias=$(node_alias || true)
     [ -n "$owner" ] || die 'cannot resolve node identity'
     if [ -n "$_lock_oid" ]; then
         _lock_report "$repo"
@@ -155,8 +164,8 @@ cmd_lock() {
     tree=$(git -C "$path" mktree < /dev/null) || return 1
     head=$(git -C "$path" -c user.name=ut -c user.email=ut@localhost \
         commit-tree "$tree" -m "ut lock reservation") || return 1
-    object=$(printf 'object %s\ntype commit\ntag ut-work-lock\ntagger ut <ut@localhost> %s +0000\n\nowner=%s\ncreated=%s\nreason=%s\nnonce=%s\n' \
-        "$head" "$now" "$owner" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$reason" "$(_gen_uuid)" | git -C "$path" mktag) || return 1
+    object=$(printf 'object %s\ntype commit\ntag ut-work-lock\ntagger ut <ut@localhost> %s +0000\n\nowner=%s\nowner_alias=%s\ncreated=%s\nreason=%s\nnonce=%s\n' \
+        "$head" "$now" "$owner" "$owner_alias" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$reason" "$(_gen_uuid)" | git -C "$path" mktag) || return 1
     # Empty expected value means the ref MUST NOT already exist.
     git -C "$path" push "--force-with-lease=$UT_LOCK_REF:" "$url" "$object:$UT_LOCK_REF" || {
         err "$repo: lock acquisition rejected; inspect with 'ut lock --status $repo'"; return 1;

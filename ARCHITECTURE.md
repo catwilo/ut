@@ -34,7 +34,7 @@ two systems are independent and share only the name.
 | `admin.sh` | `cmd_new/create/delete/rename`. Destructive GitHub operations. Also `_tsv_publish()`. |
 | `nodes.sh` | `cmd_machines`. Node listing and machine-state reads via nina + nya. |
 | `distribute.sh` | `cmd_distribute`. Delegates the per-repo transport to `nya run`. Ut keeps the policy (what "install" means, which repo, path resolution); nya owns the fan-out. |
-| `lock.sh` | Explicit remote node reservations, compare-and-swap acquire/release and mutation preflight. |
+| `lock.sh` | Explicit remote node reservations, Nina alias metadata, compare-and-swap acquire/release and mutation preflight. |
 | `identity.sh` | `is_local_ip()`, `node_id()`, `_own_devices_ip()` (reads the current node IP from `ts-devices.db`). Node identity helpers. |
 
 ## Entrypoint flow

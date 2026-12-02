@@ -16,7 +16,9 @@ setup() {
     . "$LIB_UT/lock.sh"
     # Portable node identity independent of /etc/machine-id on Debian.
     node_id() { cat "$MACHINE_SEED"; }
+    node_alias() { printf 'node-one-alias\n'; }
     export -f node_id
+    export -f node_alias
 }
 
 _ut() { bash "$UT_BIN" "$@"; }
@@ -61,13 +63,14 @@ _other_node() { printf 'node-two\n' > "$MACHINE_SEED"; }
 @test "lock: shared state includes owner, reason and date, leaves tree and index unchanged" {
     local before after
     before=$(git -C "$UNIX_TOOLKIT_TOOLS/project" rev-parse HEAD)
-    run _ut lock project 'investigate broken Alt+G'
+    run cmd_lock project 'investigate broken Alt+G'
     [ "$status" -eq 0 ]
-    run _ut lock --status project
+    run cmd_lock --status project
     [ "$status" -eq 0 ]
     [[ "$output" == *'reason=investigate broken Alt+G'* ]]
     [[ "$output" == *'created='* ]]
     [[ "$output" == *"owner="* ]]
+    [[ "$output" == *"owner=node-one (node-one-alias)"* ]]
     after=$(git -C "$UNIX_TOOLKIT_TOOLS/project" rev-parse HEAD)
     [ "$before" = "$after" ]
     [ -z "$(git -C "$UNIX_TOOLKIT_TOOLS/project" status --porcelain)" ]
