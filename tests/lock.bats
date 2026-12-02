@@ -18,6 +18,8 @@ setup() {
     node_id() { cat "$MACHINE_SEED"; }
     node_alias() { printf 'node-one-alias\n'; }
     export -f node_id
+    export NODES_DB="$BATS_TEST_TMPDIR/nodes.db"
+    printf "node_id: node-one\nalias: node-one-alias\n\nnode_id: first\nalias: first\n\nnode_id: second\nalias: second\n\nnode_id: %s\nalias: node-one-alias\n" "$(sha256sum /etc/machine-id | cut -c1-16)" > "$NODES_DB"
     export -f node_alias
 }
 
@@ -76,12 +78,10 @@ _other_node() { printf 'node-two\n' > "$MACHINE_SEED"; }
     [ -z "$(git -C "$UNIX_TOOLKIT_TOOLS/project" status --porcelain)" ]
 }
 
-@test "lock: Nina resolves old reservations and unknown owners show no node ID" {
-    export NODES_DB="$BATS_TEST_TMPDIR/nodes.db"
-    node_alias() { :; }
+@test "lock: Nina resolves reservation owner by current registry" {
     run cmd_lock project repair
     [ "$status" -eq 0 ]
-    [[ "$output" == *"locked by unknown node"* ]]
+    [[ "$output" == *"locked by node-one-alias"* ]]
     printf "alias: other\nnode_id: node-two\n\nnode_id: node-one\nalias: db1\n" > "$NODES_DB"
     run cmd_lock --status project
     [ "$status" -eq 0 ]

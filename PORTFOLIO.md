@@ -6,7 +6,7 @@ A collection of command-line tools built to solve real problems on Linux, Termux
 
 ## Repos
 
-### [noemap](https://github.com/catwilo/noemap)
+### [nina](https://github.com/catwilo/nina)
 LAN discovery and SSH device mapper. Scans the network, identifies reachable machines, detects OS, and lets you reach any device by a short alias. Works identically on Debian and non-root Termux.
 
 ### [clipso](https://github.com/catwilo/clipso)

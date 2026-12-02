@@ -167,13 +167,13 @@ cmd_lock() {
     owner=$(node_id)
     local owner_alias
     owner_alias=$(_lock_nina_alias "$owner")
-    if [ -z "$owner_alias" ]; then owner_alias=$(node_alias || true); fi
     [ -n "$owner" ] || die 'cannot resolve node identity'
     if [ -n "$_lock_oid" ]; then
         _lock_report "$repo"
         [ "$(_lock_owner)" = "$owner" ] || return 1
         return 0
     fi
+    [ -n "$owner_alias" ] || { err "Nina alias unavailable for this node; refusing lock"; return 1; }
     reason="${*:-investigation/fix}"
     now=$(date +%s)
     # Publish metadata only: never expose an unpushed development commit.
