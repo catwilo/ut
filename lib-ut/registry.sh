@@ -4,7 +4,7 @@
 # sourced by ./ut; expects $TSV, $DST set by the entrypoint
 #
 # SCOPE TABLE -- three distinct operations, do not confuse them:
-#   ut untrack <repo>  ->  repos.tsv ONLY. Leaves clone and GitHub intact.
+#   ut untrack <repo>  ->  publish registry removal; leave clone and GitHub intact.
 #   ut unclone <repo>  ->  local clone moved to trash ONLY. Leaves repos.tsv
 #                          and GitHub intact. Recoverable via maid restore.
 #   ut delete  <repo>  ->  GitHub + repos.tsv + local clone (see admin.sh).
@@ -166,8 +166,8 @@ cmd_reconcile() {
     fi
 }
 cmd_untrack() {
-    # ut untrack <repo> -- removes repo from repos.tsv ONLY.
-    # Does NOT touch the local clone and does NOT touch GitHub.
+    # ut untrack <repo> -- publish registry removal; retain local clone and GitHub.
+    # Does NOT delete the local clone or the GitHub repo.
     # If you want to nuke everything, see: ut delete (admin.sh).
     _repo="${1:-}"
     [ -z "$_repo" ] && die "usage: ut untrack <repo>"
@@ -179,6 +179,7 @@ lines = [l for l in open(tsv).readlines() if not l.startswith(repo + "\t")]
 open(tsv, "w").writelines(lines)
 print(f"ok: {repo} removed from repos.tsv")
 PYEOF
+    _tsv_publish "untrack $_repo" || return 1
     warn "local clone NOT removed -- delete $(repo_dir "$_repo") manually if needed"
 }
 

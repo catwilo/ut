@@ -70,7 +70,7 @@ two systems are independent and share only the name.
 - **No task or website knowledge in ut.** No files under `ut/` should
   reference miko buckets, Netlify tokens, or Cloudflare tunnels.
 - **Destructive ops are explicit.** `ut delete` (GitHub), `ut unclone`
-  (local, recoverable via maid), `ut untrack` (registry only) are three
+  (local, recoverable via maid), `ut untrack` (published registry removal) are three
   distinct scopes -- never confuse them.
 - **Symlink install, never copy.** `install.sh` symlinks `ut` from the
   repo into PATH. Deleting the repo breaks the install by design (the

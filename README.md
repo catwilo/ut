@@ -108,7 +108,7 @@ starting work, and keep the reserved tag out of manual tag maintenance.
 ### Registry (automatic)
 
     ut reconcile               adopt local clones missing from repos.tsv
-    ut untrack <repo>          remove from repos.tsv only
+    ut untrack <repo>          publish registry removal; keep local clone and GitHub repo
     ut unclone <repo>          move local clone to trash only
     ut tag <repo> +<tag>|-<tag> add/remove a tag
     ut pause <repo>            mark as paused

@@ -193,3 +193,45 @@ PY
     run grep -c '^once	' "$TSV"
     [ "$output" = "1" ]
 }
+
+
+@test "untrack: publishes registry removal while retaining local clone" {
+    _seed_tsv cora-data core "Private data" active
+    d="$(_seed_clone cora-data)"
+    publish_log="$BATS_TEST_TMPDIR/publish.log"
+    _tsv_publish() { printf "%s\n" "$1" > "$publish_log"; }
+
+    run cmd_untrack cora-data
+    [ "$status" -eq 0 ]
+    run grep -c "^cora-data\t" "$TSV"
+    [ "$status" -ne 0 ]
+    [ -d "$d/.git" ]
+    [ "$(cat "$publish_log")" = "untrack cora-data" ]
+}
+
+@test "untrack: returns failure if publishing registry removal fails" {
+    _seed_tsv cora-data core "Private data" active
+    _seed_clone cora-data >/dev/null
+    _tsv_publish() { return 1; }
+
+    run cmd_untrack cora-data
+    [ "$status" -ne 0 ]
+    run grep -c "^cora-data\t" "$TSV"
+    [ "$status" -ne 0 ]
+}
+
+
+@test "tsv_publish: reports a failed remote push" {
+    git -C "$UT_HOME" init -q -b main
+    git -C "$UT_HOME" config user.name test
+    git -C "$UT_HOME" config user.email test@example.invalid
+    printf "name\ttags\tdesc\tstate\towner\tpath\n" > "$TSV"
+    git -C "$UT_HOME" add repos.tsv
+    git -C "$UT_HOME" commit -q -m initial
+    printf "new\tcore\tdesc\tactive\tme\t\n" >> "$TSV"
+    git -C "$UT_HOME" remote add origin "$UT_HOME/missing-remote.git"
+
+    run _tsv_publish "untrack new"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"repos.tsv push failed"* ]]
+}

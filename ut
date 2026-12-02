@@ -70,7 +70,7 @@ GITHUB / crear y administrar el remoto
 
 REGISTRO / organizacion local
   ut reconcile                 -- registra clones que falten en repos.tsv
-  ut untrack <repo>             -- quita solo del registro
+  ut untrack <repo>             -- publica la baja del registro; conserva el clon
   ut unclone <repo>             -- mueve el clon local a trash
   ut tag <repo> +<tag>|-<tag>    -- agrega o quita una etiqueta
   ut pause <repo>               -- pausa el repo

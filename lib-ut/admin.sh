@@ -4,7 +4,7 @@
 # WARNING: every command here mutates GitHub directly (create/delete/rename repos)
 
 # _tsv_publish <msg> -- commit and push repos.tsv so a registry change
-# reaches every node. Without this, a create/rename/delete stays local and
+# reaches every node. Without this, a create/rename/delete/untrack stays local and
 # other nodes cannot resolve the repo (ut install fails there).
 _tsv_publish() {
     _p_msg="$1"
@@ -22,6 +22,8 @@ _tsv_publish() {
         ok "repos.tsv pushed to origin"
     else
         err "repos.tsv push failed -- see error above; push manually: git -C \"$_p_dir\" push origin main"
+        _tsv_reload
+        return 1
     fi
     # Registry changed: rebuild the path cache so later lookups in the same
     # process see the new rows.
