@@ -57,9 +57,16 @@ _lock_guard_path() {
     _lock_read "$path" "$url" || return 1
     [ -n "$_lock_oid" ] || return 0
     owner=$(_lock_owner)
-    if [ "$mode" = owner ] && [ "$owner" = "$(node_id)" ]; then return 0; fi
+    if { [ "$mode" = owner ] || [ "$mode" = distribute ]; } \
+        && [ "$owner" = "$(node_id)" ]; then
+        if [ "$mode" = distribute ]; then
+            UT_DISTRIBUTE_LOCK_OID="$_lock_oid"
+            export UT_DISTRIBUTE_LOCK_OID
+        fi
+        return 0
+    fi
     _lock_report "$repo" >&2
-    err "$repo: blocked; owner must run 'ut unlock $repo' before other nodes or distribution"
+    err "$repo: blocked; only the lock owner may modify or distribute it"
     return 1
 }
 
@@ -189,7 +196,7 @@ _lock_preflight() {
             scope="${1:-}"
             ;;
         distribute)
-            mode=none
+            mode=distribute
             while [ "$#" -gt 0 ]; do
                 case "$1" in --install|-i|--mix|--quiet|--panes) shift ;; *) break ;; esac
             done

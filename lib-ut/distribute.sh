@@ -23,7 +23,7 @@
 # repos_for_target).
 
 # ---------------------------------------------------------------------------
-# _distribute_remote_cmd <repo> <do_install>
+# _distribute_remote_cmd <repo> <do_install> [lock_oid]
 #   Arma el comando remoto que hace todo el trabajo por nodo:
 #     1. resolver path con `ut path <repo>`; si no existe, `ut install`.
 #     2. cd al path y `git pull --rebase origin main`.
@@ -33,7 +33,7 @@
 #   El comando va al worker de nya tal cual (nya no lo interpreta).
 # ---------------------------------------------------------------------------
 _distribute_remote_cmd() {
-    _drc_repo="$1" _drc_install="$2"
+    _drc_repo="$1" _drc_install="$2" _drc_lock_oid="${3:-}"
 
     printf 'set -e\n'
     printf 'export PATH="$HOME/.local/bin:$PATH"\n'
@@ -44,7 +44,12 @@ _distribute_remote_cmd() {
     printf 'fi\n'
     printf 'cd "$rpath"\n'
     printf '_ut_lock="$(git ls-remote --refs origin refs/tags/ut-work-lock)"\n'
-    printf '[ -z "$_ut_lock" ] || { echo "repo locked; unlock before distribution" >&2; exit 1; }\n'
+    if [ -n "$_drc_lock_oid" ]; then
+        printf '_ut_lock_oid="$(printf "%%s" "$_ut_lock" | cut -f1)"\n'
+        printf '[ "$_ut_lock_oid" = "%s" ] || { echo "repo lock changed; refusing distribution" >&2; exit 1; }\n' "$_drc_lock_oid"
+    else
+        printf '[ -z "$_ut_lock" ] || { echo "repo locked; refusing distribution" >&2; exit 1; }\n'
+    fi
     printf 'git pull --rebase origin main\n'
     # Record this node's post-pull HEAD in its own .ut-nodes/<alias>.tsv.
     # Inline (no new ut subcommand): resolves alias from the node's own
@@ -108,7 +113,7 @@ _distribute_one() {
         fi
     fi
 
-    _remote_cmd="$(_distribute_remote_cmd "$_do_repo" "$_do_install")"
+    _remote_cmd="$(_distribute_remote_cmd "$_do_repo" "$_do_install" "${UT_DISTRIBUTE_LOCK_OID:-}")"
 
     # Delegar a nya. Si _do_mode=auto, no pasamos --mode: nya aplica su
     # auto-deteccion (CLIPSO_ACTIVE + TMUX + TTY). Si el invocador fijo

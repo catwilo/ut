@@ -156,8 +156,10 @@ in parallel, including repos without a local clone. Only locked repos
 are listed. An unreachable origin is reported and makes the list incomplete.
 
 Mutation preflight checks all targets before self-update, autostash or
-fan-out. The owner node may work; distribute requires no reservation and
-remote workers recheck before pull/install. Reads stay local except explicit
+fan-out. The owner may work and distribute under its reservation. Remote
+workers accept that distribution only while the remote lock ID still matches
+the owner's observed ID; without an owner reservation, any lock blocks pull
+and install. Reads stay local except explicit
 lock status. Missing authority or invalid metadata fails closed. An origin
 that is not configured denotes a local-only repo. Explicit unlock, not ship
 or a timer, ends the reservation. Older clients and raw Git/editor activity

@@ -73,8 +73,10 @@ for details from a local clone.
 
 Before investigating a suspected failure or starting a fix, run for example
 `ut lock clipso 'investigate Alt+G'`, then use the normal branch/commit/ship
-flow. The owner can continue working. Release with `ut unlock clipso` when
-ready for other nodes or distribution. Ship does not release automatically.
+flow. The owner can continue working and distribute while keeping the
+reservation. Unlock only after distribution succeeds on every target node.
+If distribution fails, inspect where it stopped; ask twice for explicit
+confirmation before any manual unlock. Ship does not release automatically.
 Locks are explicit: branch does not acquire one for you.
 
 The authority is the reserved annotated tag `refs/tags/ut-work-lock` on
@@ -88,8 +90,10 @@ when the original node is unavailable.
 Every modifying `ut` invocation checks its entire scope before starting.
 Other nodes are blocked from branch, commit, ship, sync, push, run, removal,
 rename and registry edits for a locked repo. Sync/push also check ut itself;
-registry edits check the registry repo. Distribution is blocked even for
-the owner, and its remote workers check again before pulling or installing.
+registry edits check the registry repo. The lock owner may distribute without
+releasing the reservation. Each remote worker verifies that the lock ID still
+matches before pulling or installing; other nodes cannot distribute a locked
+repo. An unlocked repo with a new lock appearing mid-distribution fails closed.
 An unreachable origin stops writes. Local reads (`status`, `diff`, `path`,
 `info`, `fetch`) remain available. Existing-clone checks in `clone` remain
 read-only; new clones can be read, but subsequent modifying commands are

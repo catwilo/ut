@@ -109,13 +109,14 @@ _other_node() { printf 'node-two\n' > "$MACHINE_SEED"; }
     grep -q $'project\tcore\td\tactive' "$TSV"
 }
 
-@test "lock: owner can work; distribution blocked even for owner before installer or nya" {
+@test "lock: owner can distribute under the reservation; other nodes remain blocked" {
     cmd_lock project repair
     run _lock_guard_path project "$UNIX_TOOLKIT_TOOLS/project"
     [ "$status" -eq 0 ]
-    run _lock_guard_path project "$UNIX_TOOLKIT_TOOLS/project" none
-    [ "$status" -ne 0 ]
-    run _ut distribute --install project
+    _lock_guard_path project "$UNIX_TOOLKIT_TOOLS/project" distribute
+    [ -n "$UT_DISTRIBUTE_LOCK_OID" ]
+    _other_node
+    run _lock_guard_path project "$UNIX_TOOLKIT_TOOLS/project" distribute
     [ "$status" -ne 0 ]
     [[ "$output" == *blocked* ]]
 }
@@ -180,7 +181,7 @@ _other_node() { printf 'node-two\n' > "$MACHINE_SEED"; }
     [ ! -e "$UNIX_TOOLKIT_TOOLS/project/sentinel" ]
 }
 
-@test "lock: remote worker refuses a lock before pull or install" {
+@test "lock: remote worker accepts only the exact owner lock ID before pull or install" {
     . "$LIB_UT/distribute.sh"
     # A remote worker launched earlier must recheck the authority itself.
     cmd_lock project repair
@@ -192,12 +193,17 @@ _other_node() { printf 'node-two\n' > "$MACHINE_SEED"; }
 printf '%s/project\n' "$UNIX_TOOLKIT_TOOLS"
 STUB
     chmod +x "$BIN/ut"
-    local worker
-    worker=$(_distribute_remote_cmd project 1)
+    local worker lock_oid
+    lock_oid=$(git --git-dir="$REMOTE" rev-parse "$UT_LOCK_REF")
+    worker=$(_distribute_remote_cmd project 1 "different-lock-id")
     run bash -c "$worker"
     [ "$status" -ne 0 ]
-    [[ "$output" == *'repo locked'* ]]
+    [[ "$output" == *'repo lock changed'* ]]
     [ ! -e "$HOME/installer-ran" ]
+    worker=$(_distribute_remote_cmd project 1 "$lock_oid")
+    run bash -c "$worker"
+    [ "$status" -eq 0 ]
+    [ -e "$HOME/installer-ran" ]
 }
 
 @test "lock: node without a clone cannot delete a remotely locked repo" {
