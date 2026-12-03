@@ -156,7 +156,7 @@ _lock_list_graphql() {
                 | field($body; "reason") as $reason
                 | if $owner == "" then error("lock has no owner") else [
                     $repos[$i], $owner, field($body; "owner_alias"), (if $reason == "" then "unspecified" else $reason end)
-                  ] | map(gsub("[\\t\\r\\n\\u0001]"; " ")) | join("\u0001") end
+                  ] | map(gsub("[\t\r\n\u0001]"; " ")) | join("\u0001") end
               end]
         | .[]
     ' || return 1
