@@ -62,7 +62,7 @@ _other_node() { printf 'node-two\n' > "$MACHINE_SEED"; }
     [ ! -e "$UNIX_TOOLKIT_TOOLS/archived-lock" ]
 }
 
-@test "lock list batches legacy alias lookup once per owner" {
+@test "lock list does not start Nina for legacy aliases" {
     _ut lock project repair
     local path="$UNIX_TOOLKIT_TOOLS/project" old_oid head object now
     old_oid=$(git --git-dir="$REMOTE" rev-parse "$UT_LOCK_REF")
@@ -76,17 +76,17 @@ _other_node() { printf 'node-two\n' > "$MACHINE_SEED"; }
 
     run _ut lock
     [ "$status" -eq 0 ]
-    [[ "$output" == *'[LOCKED] archived-lock owner=node-one-alias reason=legacy'* ]]
-    [[ "$output" == *'[LOCKED] project owner=node-one-alias reason=legacy'* ]]
-    [ "$(cat "$NINA_ALIAS_CALLS")" = 1 ]
+    [[ "$output" == *'[LOCKED] archived-lock owner=unknown node [node-one] reason=legacy'* ]]
+    [[ "$output" == *'[LOCKED] project owner=unknown node [node-one] reason=legacy'* ]]
+    [ ! -s "$NINA_ALIAS_CALLS" ]
 
     printf 'node_id: other\nalias: other\n' > "$NODES_DB"
     : > "$NINA_ALIAS_CALLS"
     run _ut lock
     [ "$status" -eq 0 ]
-    [[ "$output" == *'[LOCKED] archived-lock owner=unknown node reason=legacy'* ]]
-    [[ "$output" == *'[LOCKED] project owner=unknown node reason=legacy'* ]]
-    [ "$(cat "$NINA_ALIAS_CALLS")" = 1 ]
+    [[ "$output" == *'[LOCKED] archived-lock owner=unknown node [node-one] reason=legacy'* ]]
+    [[ "$output" == *'[LOCKED] project owner=unknown node [node-one] reason=legacy'* ]]
+    [ ! -s "$NINA_ALIAS_CALLS" ]
 }
 
 @test "lock with no arguments reports a partial result when an origin is unavailable" {

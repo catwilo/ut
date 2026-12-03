@@ -135,7 +135,7 @@ _lock_list() {
         local -a pids=()
         while IFS= read -r repo; do
             [ -n "$repo" ] || continue
-            if [ "${#pids[@]}" -eq 8 ]; then
+            if [ "${#pids[@]}" -eq 16 ]; then
                 wait "${pids[0]}" || failed=1
                 pids=("${pids[@]:1}")
             fi
@@ -148,27 +148,10 @@ _lock_list() {
         exit "$failed"
     ) || rc=$?
 
-    local display='' repo owner alias reason index alias_index
-    local -a alias_ids=() alias_values=()
+    local display='' repo owner alias reason
     while IFS=$'\001' read -r repo owner alias reason; do
         [ -n "$repo" ] || continue
-        if [ -z "$alias" ]; then
-            alias_index=-1
-            for index in "${!alias_ids[@]}"; do
-                if [ "${alias_ids[$index]}" = "$owner" ]; then
-                    alias_index=$index
-                    break
-                fi
-            done
-            if [ "$alias_index" -lt 0 ]; then
-                alias=$(_lock_nina_alias "$owner") || alias=''
-                alias_ids+=("$owner")
-                alias_values+=("$alias")
-            else
-                alias=${alias_values[$alias_index]}
-            fi
-        fi
-        alias=$(printf '%s' "${alias:-unknown node}" | tr '\t\r\n' '   ')
+        alias=$(printf '%s' "${alias:-unknown node [${owner:-unknown id}]}" | tr '\t\r\n' '   ')
         display+=$(printf '[LOCKED] %s owner=%s reason=%s' "$repo" "$alias" "$reason")
         display+=$'\n'
     done <<< "$results"

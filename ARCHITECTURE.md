@@ -158,10 +158,9 @@ ID (`--force-with-lease`). No cached tracking ref decides ownership.
 
 Detailed lock reports resolve the current owner alias from the local Nina
 registry, then fall back to the alias recorded at acquisition. The no-argument
-list uses the recorded alias first and consults Nina once per distinct owner ID
-for legacy locks that lack it, avoiding a startup for every listed repo. If
-neither source has an alias, output uses `unknown node`. The internal node ID
-is used for ownership checks.
+list uses the alias recorded at acquisition and never starts Nina. Legacy locks
+without an alias show `unknown node` with the stored owner ID. The internal node
+ID is used for ownership checks.
 
 The no-argument `ut lock` checks the reserved ref across the registry
 in parallel, including repos without a local clone. Each locked repo is
