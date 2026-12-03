@@ -162,12 +162,14 @@ list uses the alias recorded at acquisition and never starts Nina. Legacy locks
 without an alias show `unknown node` with the stored owner ID. The internal node
 ID is used for ownership checks.
 
-The no-argument `ut lock` checks the reserved ref across the registry
-in parallel, including repos without a local clone. Each locked repo is
-listed with its current owner alias and reason; unreachable origins are
-reported and make the list incomplete. The tag object is fetched without
-updating refs or FETCH_HEAD. For repos without a clone, the object is stored
-in `$XDG_CACHE_HOME/ut/lock-objects.git` (or `~/.cache` when unset).
+The no-argument `ut lock` first reads the reserved ref and annotated tag
+message for the registry in one GitHub GraphQL request. It never starts Nina.
+If GraphQL is unavailable or returns incomplete metadata, it warns and falls
+back to checking refs in parallel with Git, including repos without a local
+clone. The fallback fetches tag objects without updating refs or FETCH_HEAD;
+for repos without a clone, objects are stored in
+`$XDG_CACHE_HOME/ut/lock-objects.git` (or `~/.cache` when unset). Unreachable
+origins are reported and make the list incomplete.
 
 Mutation preflight checks all targets before self-update, autostash or
 fan-out. The owner may work and distribute under its reservation. Remote

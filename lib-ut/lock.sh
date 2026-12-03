@@ -120,10 +120,58 @@ _lock_list_repo() {
     printf '%s\001%s\001%s\001%s\n' "$repo" "$owner" "$alias" "$reason"
 }
 
+# _lock_list_graphql -- fetch all lock tag messages in one GitHub API call.
+# Output uses the same record format as _lock_list_repo. Any API/response
+# failure returns non-zero so the caller can use the authoritative Git path.
+_lock_list_graphql() {
+    command -v gh >/dev/null 2>&1 || return 1
+    local repo owner alias index=0 query response errors key body typename reason
+    local -a repos=()
+    while IFS=$'\t' read -r repo _tags _desc state owner; do
+        [ -n "$repo" ] || continue
+        owner=$(awk -F '\t' -v r="$repo" '$1==r {print $5; exit}' "$TSV")
+        owner=${owner:-$GITHUB_USER}
+        repos+=("$repo")
+        query+="r${index}: repository(owner:\"${owner}\",name:\"${repo}\") { ref(qualifiedName:\"${UT_LOCK_REF}\") { target { __typename ... on Tag { message } } } } "
+        index=$((index + 1))
+    done < <(tail -n +2 "$TSV")
+    [ "$index" -gt 0 ] || return 0
+    response=$(gh api graphql -f query="query { ${query} }") || return 1
+    errors=$(printf '%s' "$response" | jq -r 'if (.errors|type)=="array" and (.errors|length)>0 then .errors[0].message else "" end' 2>/dev/null) || return 1
+    [ -z "$errors" ] || return 1
+    local output='' data_count
+    data_count=$(printf '%s' "$response" | jq -r '[.data[]?] | length' 2>/dev/null) || return 1
+    [ "$data_count" -eq "$index" ] || return 1
+    for ((index=0; index<${#repos[@]}; index++)); do
+        repo=${repos[$index]}
+        key="r${index}"
+        typename=$(printf '%s' "$response" | jq -r --arg k "$key" '.data[$k] | if . == null then "MISSING_REPO" elif .ref == null then "" elif .ref.target == null then "" else .ref.target.__typename end' 2>/dev/null) || return 1
+        [ "$typename" != MISSING_REPO ] || return 1
+        [ -z "$typename" ] && continue
+        [ "$typename" = Tag ] || return 1
+        body=$(printf '%s' "$response" | jq -r --arg k "$key" '.data[$k].ref.target.message' 2>/dev/null) || return 1
+        [ -n "$body" ] || continue
+        [[ "$body" == owner=* ]] || return 1
+        owner=$(printf '%s\n' "$body" | sed -n '1s/^owner=//p')
+        [ -n "$owner" ] || return 1
+        alias=$(printf '%s\n' "$body" | awk -F= '$1=="owner_alias" {print $2; exit}')
+        reason=$(printf '%s\n' "$body" | awk -F= '$1=="reason" {sub(/^[^=]*=/, ""); print; exit}')
+        alias=$(printf '%s' "$alias" | tr '\t\r\n' '   ')
+        reason=$(printf '%s' "${reason:-unspecified}" | tr '\t\r\n' '   ')
+        output+=$(printf '%s\001%s\001%s\001%s\n' "$repo" "$owner" "$alias" "$reason")
+    done
+    printf '%s' "$output"
+}
+
 _lock_list() {
-    local names results rc=0
+    local names results rc=0 fallback=0
     names=$(repos_all) || return 1
     _ut_tsv_load
+    if command -v jq >/dev/null 2>&1 && results=$(_lock_list_graphql); then
+        :
+    else
+        fallback=1
+        warn "GitHub GraphQL lock lookup unavailable; falling back to live Git scan (slower)"
     UT_LOCK_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/ut/lock-objects.git"
     if [ ! -d "$UT_LOCK_CACHE/objects" ]; then
         mkdir -p "$(dirname "$UT_LOCK_CACHE")" || return 1
@@ -147,6 +195,7 @@ _lock_list() {
         done
         exit "$failed"
     ) || rc=$?
+    fi
 
     local display='' repo owner alias reason
     while IFS=$'\001' read -r repo owner alias reason; do
@@ -160,6 +209,7 @@ _lock_list() {
     elif [ "$rc" -eq 0 ]; then
         ok "no locked repos"
     fi
+    [ "$fallback" -eq 1 ] && [ "$rc" -eq 0 ] && return 0
     [ "$rc" -eq 0 ] || warn "lock list incomplete"
     return "$rc"
 }

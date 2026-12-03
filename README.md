@@ -68,9 +68,11 @@ for code. Global sync is for explicit manual use.
     ut unlock <repo> --force <lock-id> recover an abandoned reservation explicitly
 
 The list includes registered repos without a local clone and reports
-an incomplete result if an origin cannot be checked. Each locked repo shows
-the current owner alias and reservation reason. Use `--status <repo>` for
-the UTC date and lock ID.
+an incomplete result if an origin cannot be checked. It uses one GitHub
+GraphQL request to read lock metadata. If GraphQL is unavailable (for example,
+`gh` is unauthenticated), it warns and falls back to a live Git scan. Each
+locked repo shows the current owner alias and reservation reason. Use
+`--status <repo>` for the UTC date and lock ID.
 
 Before investigating a suspected failure or starting a fix, run for example
 `ut lock clipso 'investigate Alt+G'`, then use the normal branch/commit/ship

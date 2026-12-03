@@ -57,9 +57,24 @@ _other_node() { printf 'node-two\n' > "$MACHINE_SEED"; }
 
     run _ut lock
     [ "$status" -eq 0 ]
-    [ "$output" = $'[LOCKED] archived-lock owner=node-one-alias reason=repair\n[LOCKED] project owner=node-one-alias reason=repair' ]
+    [[ "$output" == *'GitHub GraphQL lock lookup unavailable; falling back to live Git scan (slower)'* ]]
+    [[ "$output" == *'[LOCKED] archived-lock owner=node-one-alias reason=repair'* ]]
+    [[ "$output" == *'[LOCKED] project owner=node-one-alias reason=repair'* ]]
     [ ! -s "$NINA_ALIAS_CALLS" ]
     [ ! -e "$UNIX_TOOLKIT_TOOLS/archived-lock" ]
+}
+
+@test "lock list uses GraphQL first and reports owner alias and reason" {
+    _ut lock project repair
+    gh() {
+        [[ "$1" == api && "$2" == graphql ]]
+        printf '%s\n' '{"data":{"r0":{"ref":{"target":{"__typename":"Tag","message":"owner=node-one\nowner_alias=node-one-alias\nreason=repair"}}}}}'
+    }
+    export -f gh
+    run _ut lock
+    [ "$status" -eq 0 ]
+    [[ "$output" == *'[LOCKED] project owner=node-one-alias reason=repair'* ]]
+    [[ "$output" != *'falling back'* ]]
 }
 
 @test "lock list does not start Nina for legacy aliases" {
