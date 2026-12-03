@@ -156,9 +156,12 @@ commit is published, and no local tag, working tree or index is changed. Creatio
 requires an absent remote ref; deletion requires its exact current object
 ID (`--force-with-lease`). No cached tracking ref decides ownership.
 
-Lock output resolves the owner alias from the local Nina registry. It falls
-back to the alias recorded at acquisition, then to `unknown node`.
-The internal node ID is used for ownership checks.
+Detailed lock reports resolve the current owner alias from the local Nina
+registry, then fall back to the alias recorded at acquisition. The no-argument
+list uses the recorded alias first and consults Nina once per distinct owner ID
+for legacy locks that lack it, avoiding a startup for every listed repo. If
+neither source has an alias, output uses `unknown node`. The internal node ID
+is used for ownership checks.
 
 The no-argument `ut lock` checks the reserved ref across the registry
 in parallel, including repos without a local clone. Each locked repo is

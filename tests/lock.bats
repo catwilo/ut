@@ -16,7 +16,7 @@ setup() {
     nina() {
         case "$1 $2" in
             "identity show") printf "%s node-one-alias\n" "${NINA_TEST_ID:-$(cat "$MACHINE_SEED")}" ;;
-            "identity alias") awk -v id="$3" 'BEGIN { RS=""; FS="\n" } { alias=""; owner=""; for (i=1;i<=NF;i++) { if (index($i,"alias: ")==1) alias=substr($i,8); if (index($i,"node_id: ")==1) owner=substr($i,10) } if (owner==id) { print alias; exit } }' "$NODES_DB" ;;
+            "identity alias") local calls; calls=$(cat "$NINA_ALIAS_CALLS"); printf '%s\n' "$((${calls:-0} + 1))" > "$NINA_ALIAS_CALLS"; awk -v id="$3" 'BEGIN { RS=""; FS="\n" } { alias=""; owner=""; for (i=1;i<=NF;i++) { if (index($i,"alias: ")==1) alias=substr($i,8); if (index($i,"node_id: ")==1) owner=substr($i,10) } if (owner==id) { print alias; exit } }' "$NODES_DB" ;;
         esac
     }
     export -f nina
@@ -26,6 +26,8 @@ setup() {
     node_alias() { printf 'node-one-alias\n'; }
     export -f node_id
     export NODES_DB="$BATS_TEST_TMPDIR/nodes.db"
+    export NINA_ALIAS_CALLS="$BATS_TEST_TMPDIR/nina-alias.calls"
+    : > "$NINA_ALIAS_CALLS"
     printf "node_id: node-one\nalias: node-one-alias\n\nnode_id: first\nalias: first\n\nnode_id: second\nalias: second\n\nnode_id: %s\nalias: node-one-alias\n" "$(sha256sum /etc/machine-id | cut -c1-16)" > "$NODES_DB"
     export -f node_alias
 }
@@ -47,6 +49,8 @@ _other_node() { printf 'node-two\n' > "$MACHINE_SEED"; }
     git clone -q --bare "$REMOTE" "$archived_origin"
     git config --global url."$archived_origin".insteadOf git@github.com:u/archived-lock.git
     _seed_tsv not-locked core d active
+    printf 'node_id: other\nalias: other\n' > "$NODES_DB"
+    : > "$NINA_ALIAS_CALLS"
     local unlocked_origin="$TMPDIR/unlocked.git"
     git init -q --bare "$unlocked_origin"
     git config --global url."$unlocked_origin".insteadOf git@github.com:u/not-locked.git
@@ -54,7 +58,27 @@ _other_node() { printf 'node-two\n' > "$MACHINE_SEED"; }
     run _ut lock
     [ "$status" -eq 0 ]
     [ "$output" = $'[LOCKED] archived-lock owner=node-one-alias reason=repair\n[LOCKED] project owner=node-one-alias reason=repair' ]
+    [ ! -s "$NINA_ALIAS_CALLS" ]
     [ ! -e "$UNIX_TOOLKIT_TOOLS/archived-lock" ]
+}
+
+@test "lock list batches legacy alias lookup once per owner" {
+    _ut lock project repair
+    local path="$UNIX_TOOLKIT_TOOLS/project" old_oid head object now
+    old_oid=$(git --git-dir="$REMOTE" rev-parse "$UT_LOCK_REF")
+    head=$(git -C "$path" rev-parse HEAD)
+    now=$(date +%s)
+    object=$(printf 'object %s\ntype commit\ntag ut-work-lock\ntagger ut <ut@localhost> %s +0000\n\nowner=node-one\ncreated=2026-12-03T00:00:00Z\nreason=legacy\nnonce=test\n' "$head" "$now" | git -C "$path" mktag)
+    git -C "$path" push "--force-with-lease=$UT_LOCK_REF:$old_oid" "$REMOTE" "$object:$UT_LOCK_REF"
+    _seed_tsv archived-lock core d archived
+    git config --global url."$REMOTE".insteadOf git@github.com:u/archived-lock.git
+    : > "$NINA_ALIAS_CALLS"
+
+    run _ut lock
+    [ "$status" -eq 0 ]
+    [[ "$output" == *'[LOCKED] archived-lock owner=node-one-alias reason=legacy'* ]]
+    [[ "$output" == *'[LOCKED] project owner=node-one-alias reason=legacy'* ]]
+    [ "$(cat "$NINA_ALIAS_CALLS")" = 1 ]
 }
 
 @test "lock with no arguments reports a partial result when an origin is unavailable" {

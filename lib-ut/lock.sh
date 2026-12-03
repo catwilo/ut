@@ -113,12 +113,11 @@ _lock_list_repo() {
         return 1
     }
     owner=$(printf '%s\n' "$body" | sed -n '1s/^owner=//p')
-    alias=$(_lock_nina_alias "$owner")
-    [ -n "$alias" ] || alias=$(printf '%s\n' "$body" | awk -F= '$1=="owner_alias" {print $2; exit}')
+    alias=$(printf '%s\n' "$body" | awk -F= '$1=="owner_alias" {print $2; exit}')
     reason=$(printf '%s\n' "$body" | awk -F= '$1=="reason" {sub(/^[^=]*=/, ""); print; exit}')
-    alias=$(printf '%s' "${alias:-unknown node}" | tr '\t\r\n' '   ')
+    alias=$(printf '%s' "$alias" | tr '\t\r\n' '   ')
     reason=$(printf '%s' "${reason:-unspecified}" | tr '\t\r\n' '   ')
-    printf '[LOCKED] %s owner=%s reason=%s\n' "$repo" "$alias" "$reason"
+    printf '%s\001%s\001%s\001%s\n' "$repo" "$owner" "$alias" "$reason"
 }
 
 _lock_list() {
@@ -149,8 +148,32 @@ _lock_list() {
         exit "$failed"
     ) || rc=$?
 
-    if [ -n "$results" ]; then
-        printf '%s\n' "$results" | LC_ALL=C sort
+    local display='' repo owner alias reason index alias_index
+    local -a alias_ids=() alias_values=()
+    while IFS=$'\001' read -r repo owner alias reason; do
+        [ -n "$repo" ] || continue
+        if [ -z "$alias" ]; then
+            alias_index=-1
+            for index in "${!alias_ids[@]}"; do
+                if [ "${alias_ids[$index]}" = "$owner" ]; then
+                    alias_index=$index
+                    break
+                fi
+            done
+            if [ "$alias_index" -lt 0 ]; then
+                alias=$(_lock_nina_alias "$owner") || alias=''
+                alias_ids+=("$owner")
+                alias_values+=("$alias")
+            else
+                alias=${alias_values[$alias_index]}
+            fi
+        fi
+        alias=$(printf '%s' "${alias:-unknown node}" | tr '\t\r\n' '   ')
+        display+=$(printf '[LOCKED] %s owner=%s reason=%s' "$repo" "$alias" "$reason")
+        display+=$'\n'
+    done <<< "$results"
+    if [ -n "$display" ]; then
+        printf '%s' "$display" | LC_ALL=C sort
     elif [ "$rc" -eq 0 ]; then
         ok "no locked repos"
     fi
