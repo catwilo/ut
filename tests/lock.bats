@@ -79,6 +79,14 @@ _other_node() { printf 'node-two\n' > "$MACHINE_SEED"; }
     [[ "$output" == *'[LOCKED] archived-lock owner=node-one-alias reason=legacy'* ]]
     [[ "$output" == *'[LOCKED] project owner=node-one-alias reason=legacy'* ]]
     [ "$(cat "$NINA_ALIAS_CALLS")" = 1 ]
+
+    printf 'node_id: other\nalias: other\n' > "$NODES_DB"
+    : > "$NINA_ALIAS_CALLS"
+    run _ut lock
+    [ "$status" -eq 0 ]
+    [[ "$output" == *'[LOCKED] archived-lock owner=unknown node reason=legacy'* ]]
+    [[ "$output" == *'[LOCKED] project owner=unknown node reason=legacy'* ]]
+    [ "$(cat "$NINA_ALIAS_CALLS")" = 1 ]
 }
 
 @test "lock with no arguments reports a partial result when an origin is unavailable" {
