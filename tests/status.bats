@@ -89,3 +89,24 @@ EOF_GH
     ! grep -Eq 'fetch|pull' "$HOME/git.calls"
     [ ! -e "$HOME/nya.calls" ]
 }
+
+@test "status ends with repos and paths that have unresolved conflicts" {
+    _seed_tsv repo core test active
+    local_repo="$(_seed_clone repo)"
+    git -C "$local_repo" checkout -qb other
+    printf 'changed on other branch\n' > "$local_repo/README.md"
+    git -C "$local_repo" add README.md
+    git -C "$local_repo" commit -qm 'other change'
+    git -C "$local_repo" checkout -q main
+    printf 'changed on main\n' > "$local_repo/README.md"
+    git -C "$local_repo" add README.md
+    git -C "$local_repo" commit -qm 'main change'
+    run git -C "$local_repo" merge other
+    [ "$status" -ne 0 ]
+
+    run bash "$UT_BIN" status repo
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *$'repos con conflictos sin resolver:\n  repo\t1 archivo(s) con conflicto: README.md'* ]]
+    [[ "$output" == *$'\n  repo\t1 archivo(s) con conflicto: README.md\n'* ]]
+}

@@ -50,8 +50,9 @@ cmd_status() {
     _tmp=$(mktemp "${TMPDIR:-/tmp}/ut-status-count.XXXXXX")
     _missing_file=$(mktemp "${TMPDIR:-/tmp}/ut-status-missing.XXXXXX")
     _cloud=$(mktemp "${TMPDIR:-/tmp}/ut-status-cloud.XXXXXX")
+    _conflicts_file=$(mktemp "${TMPDIR:-/tmp}/ut-status-conflicts.XXXXXX")
     _snap_dir=$(mktemp -d "${TMPDIR:-/tmp}/ut-status.XXXXXX")
-    trap 'rm -f "$_tmp" "$_missing_file" "$_cloud"; rm -rf "$_snap_dir"' EXIT
+    trap 'rm -f "$_tmp" "$_missing_file" "$_cloud" "$_conflicts_file"; rm -rf "$_snap_dir"' EXIT
     printf "0 0\n" > "$_tmp"
     _remote_nodes=""
     _cloud_available=0
@@ -128,6 +129,16 @@ cmd_status() {
             _i=$((_i + 1))
             printf '%s %s\n' "$_t" "$_i" > "$_tmp"
             continue
+        fi
+
+        # Unmerged index entries are the authoritative indication of an
+        # unresolved merge/rebase/cherry-pick conflict.
+        _conflict_paths="$(git -C "$target" diff --name-only --diff-filter=U)"
+        if [ -n "$_conflict_paths" ]; then
+            _conflict_count="$(printf '%s\n' "$_conflict_paths" | wc -l | tr -d ' ')"
+            _conflict_preview="$(printf '%s\n' "$_conflict_paths" | sed -n '1,3p' | paste -sd ', ' -)"
+            [ "$_conflict_count" -le 3 ] || _conflict_preview="$_conflict_preview, ..."
+            printf '%s\t%s archivo(s) con conflicto: %s\n' "$repo" "$_conflict_count" "$_conflict_preview" >> "$_conflicts_file"
         fi
 
         _others="$(git -C "$target" branch --format='%(refname:short)' | grep -v '^main$' || true)"
@@ -226,6 +237,12 @@ cmd_status() {
         sort "$_missing_file" | while IFS= read -r _missing; do
             [ -n "$_missing" ] && printf '  %s\n' "$_missing"
         done
+    fi
+    if [ -s "$_conflicts_file" ]; then
+        bold "repos con conflictos sin resolver:"
+        while IFS= read -r _conflict_line; do
+            printf '  %s\n' "$_conflict_line"
+        done < "$_conflicts_file"
     fi
     _missing_count=0
     [ ! -s "$_missing_file" ] || _missing_count="$(wc -l < "$_missing_file" | tr -d ' ')"
