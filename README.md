@@ -17,7 +17,9 @@ Source of truth for git state: `git` itself. `ut` never duplicates it.
 
 `install.sh` symlinks `ut` into PATH, installs the git pre-commit hook
 template globally (`init.templateDir`), and populates the hook in every
-already-cloned repo. Idempotent.
+already-cloned repo. It also ensures `gh` and `jq` are installed for GraphQL
+lock summaries, using the system package manager when either is missing.
+Idempotent.
 
 ## Usage
 

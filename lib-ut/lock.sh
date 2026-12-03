@@ -125,59 +125,41 @@ _lock_list_repo() {
 # failure returns non-zero so the caller can use the authoritative Git path.
 _lock_list_graphql() {
     command -v gh >/dev/null 2>&1 || return 1
-    command -v python3 >/dev/null 2>&1 || return 1
-    local repo owner index=0 query response
+    command -v jq >/dev/null 2>&1 || return 1
+    local repo owner index=0 query response repos_json
+    local -a repos=()
     while IFS=$'\t' read -r repo _tags _desc state owner; do
         [ -n "$repo" ] || continue
         owner=$(awk -F '\t' -v r="$repo" '$1==r {print $5; exit}' "$TSV")
         owner=${owner:-$GITHUB_USER}
+        repos+=("$repo")
         query+="r${index}: repository(owner:\"${owner}\",name:\"${repo}\") { ref(qualifiedName:\"${UT_LOCK_REF}\") { target { __typename ... on Tag { message } } } } "
         index=$((index + 1))
     done < <(tail -n +2 "$TSV")
     [ "$index" -gt 0 ] || return 0
     response=$(gh api graphql -f query="query { ${query} }") || return 1
-    python3 - "$TSV" "$response" <<'PY'
-import csv
-import json
-import sys
-
-tsv, payload = sys.argv[1:]
-try:
-    with open(tsv, newline="") as stream:
-        rows = list(csv.DictReader(stream, delimiter="\t"))
-    repos = [row["name"] for row in rows if row.get("name")]
-    result = json.loads(payload)
-    if result.get("errors") or not isinstance(result.get("data"), dict):
-        raise ValueError("GraphQL returned errors or no data")
-    data = result["data"]
-    if len(data) != len(repos):
-        raise ValueError("GraphQL response is incomplete")
-    records = []
-    for index, repo in enumerate(repos):
-        entry = data.get(f"r{index}")
-        if entry is None:
-            raise ValueError("GraphQL response omitted a repository")
-        ref = entry.get("ref")
-        if ref is None:
-            continue
-        target = ref.get("target")
-        if not isinstance(target, dict) or target.get("__typename") != "Tag":
-            raise ValueError("lock ref is not an annotated tag")
-        body = target.get("message", "")
-        fields = dict(line.split("=", 1) for line in body.splitlines() if "=" in line)
-        owner = fields.get("owner", "")
-        if not owner:
-            raise ValueError("lock tag has no owner")
-        alias = fields.get("owner_alias", "")
-        reason = fields.get("reason", "unspecified")
-        clean = lambda value: value.replace("\t", " ").replace("\r", " ").replace("\n", " ").replace("\x01", " ")
-        records.append("\x01".join(map(clean, (repo, owner, alias, reason))))
-    if records:
-        sys.stdout.write("\n".join(records) + "\n")
-except Exception as exc:
-    print(f"ut lock: invalid GraphQL response: {exc}", file=sys.stderr)
-    sys.exit(1)
-PY
+    [ -n "$response" ] || return 1
+    repos_json=$(printf '%s\n' "${repos[@]}" | jq -Rsc 'split("\n")[:-1]') || return 1
+    printf '%s' "$response" | jq -r --argjson repos "$repos_json" '
+        def field($body; $name):
+            [$body | split("\n")[] | select(startswith($name + "=")) | .[($name|length)+1:]][0] // "";
+        if ((.errors // []) | length) > 0 or (.data | type) != "object" then error("GraphQL errors") else . end
+        | .data as $data
+        | if ($data | length) != ($repos | length) then error("incomplete GraphQL response") else . end
+        | [range(0; $repos|length) as $i
+            | ($data["r" + ($i|tostring)]) as $entry
+            | if $entry == null then error("missing repository")
+              elif $entry.ref == null then empty
+              elif $entry.ref.target == null or $entry.ref.target.__typename != "Tag" then error("invalid lock tag")
+              else $entry.ref.target.message as $body
+                | field($body; "owner") as $owner
+                | field($body; "reason") as $reason
+                | if $owner == "" then error("lock has no owner") else [
+                    $repos[$i], $owner, field($body; "owner_alias"), (if $reason == "" then "unspecified" else $reason end)
+                  ] | map(gsub("[\\t\\r\\n\\u0001]"; " ")) | join("\u0001") end
+              end]
+        | .[]
+    ' || return 1
 }
 
 _lock_list() {
