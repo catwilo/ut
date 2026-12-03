@@ -125,49 +125,66 @@ _lock_list_repo() {
 # failure returns non-zero so the caller can use the authoritative Git path.
 _lock_list_graphql() {
     command -v gh >/dev/null 2>&1 || return 1
-    local repo owner alias index=0 query response errors key body typename reason
-    local -a repos=()
+    command -v python3 >/dev/null 2>&1 || return 1
+    local repo owner index=0 query response
     while IFS=$'\t' read -r repo _tags _desc state owner; do
         [ -n "$repo" ] || continue
         owner=$(awk -F '\t' -v r="$repo" '$1==r {print $5; exit}' "$TSV")
         owner=${owner:-$GITHUB_USER}
-        repos+=("$repo")
         query+="r${index}: repository(owner:\"${owner}\",name:\"${repo}\") { ref(qualifiedName:\"${UT_LOCK_REF}\") { target { __typename ... on Tag { message } } } } "
         index=$((index + 1))
     done < <(tail -n +2 "$TSV")
     [ "$index" -gt 0 ] || return 0
     response=$(gh api graphql -f query="query { ${query} }") || return 1
-    errors=$(printf '%s' "$response" | jq -r 'if (.errors|type)=="array" and (.errors|length)>0 then .errors[0].message else "" end' 2>/dev/null) || return 1
-    [ -z "$errors" ] || return 1
-    local output='' data_count
-    data_count=$(printf '%s' "$response" | jq -r '[.data[]?] | length' 2>/dev/null) || return 1
-    [ "$data_count" -eq "$index" ] || return 1
-    for ((index=0; index<${#repos[@]}; index++)); do
-        repo=${repos[$index]}
-        key="r${index}"
-        typename=$(printf '%s' "$response" | jq -r --arg k "$key" '.data[$k] | if . == null then "MISSING_REPO" elif .ref == null then "" elif .ref.target == null then "" else .ref.target.__typename end' 2>/dev/null) || return 1
-        [ "$typename" != MISSING_REPO ] || return 1
-        [ -z "$typename" ] && continue
-        [ "$typename" = Tag ] || return 1
-        body=$(printf '%s' "$response" | jq -r --arg k "$key" '.data[$k].ref.target.message' 2>/dev/null) || return 1
-        [ -n "$body" ] || continue
-        [[ "$body" == owner=* ]] || return 1
-        owner=$(printf '%s\n' "$body" | sed -n '1s/^owner=//p')
-        [ -n "$owner" ] || return 1
-        alias=$(printf '%s\n' "$body" | awk -F= '$1=="owner_alias" {print $2; exit}')
-        reason=$(printf '%s\n' "$body" | awk -F= '$1=="reason" {sub(/^[^=]*=/, ""); print; exit}')
-        alias=$(printf '%s' "$alias" | tr '\t\r\n' '   ')
-        reason=$(printf '%s' "${reason:-unspecified}" | tr '\t\r\n' '   ')
-        output+=$(printf '%s\001%s\001%s\001%s\n' "$repo" "$owner" "$alias" "$reason")
-    done
-    printf '%s' "$output"
+    python3 - "$TSV" "$response" <<'PY'
+import csv
+import json
+import sys
+
+tsv, payload = sys.argv[1:]
+try:
+    with open(tsv, newline="") as stream:
+        rows = list(csv.DictReader(stream, delimiter="\t"))
+    repos = [row["name"] for row in rows if row.get("name")]
+    result = json.loads(payload)
+    if result.get("errors") or not isinstance(result.get("data"), dict):
+        raise ValueError("GraphQL returned errors or no data")
+    data = result["data"]
+    if len(data) != len(repos):
+        raise ValueError("GraphQL response is incomplete")
+    records = []
+    for index, repo in enumerate(repos):
+        entry = data.get(f"r{index}")
+        if entry is None:
+            raise ValueError("GraphQL response omitted a repository")
+        ref = entry.get("ref")
+        if ref is None:
+            continue
+        target = ref.get("target")
+        if not isinstance(target, dict) or target.get("__typename") != "Tag":
+            raise ValueError("lock ref is not an annotated tag")
+        body = target.get("message", "")
+        fields = dict(line.split("=", 1) for line in body.splitlines() if "=" in line)
+        owner = fields.get("owner", "")
+        if not owner:
+            raise ValueError("lock tag has no owner")
+        alias = fields.get("owner_alias", "")
+        reason = fields.get("reason", "unspecified")
+        clean = lambda value: value.replace("\t", " ").replace("\r", " ").replace("\n", " ").replace("\x01", " ")
+        records.append("\x01".join(map(clean, (repo, owner, alias, reason))))
+    if records:
+        sys.stdout.write("\n".join(records) + "\n")
+except Exception as exc:
+    print(f"ut lock: invalid GraphQL response: {exc}", file=sys.stderr)
+    sys.exit(1)
+PY
 }
 
 _lock_list() {
     local names results rc=0 fallback=0
     names=$(repos_all) || return 1
     _ut_tsv_load
-    if command -v jq >/dev/null 2>&1 && results=$(_lock_list_graphql); then
+    if results=$(_lock_list_graphql); then
         :
     else
         fallback=1
