@@ -53,7 +53,7 @@ _other_node() { printf 'node-two\n' > "$MACHINE_SEED"; }
 
     run _ut lock
     [ "$status" -eq 0 ]
-    [ "$output" = $'[LOCKED] archived-lock\n[LOCKED] project' ]
+    [ "$output" = $'[LOCKED] archived-lock owner=node-one-alias reason=repair\n[LOCKED] project owner=node-one-alias reason=repair' ]
     [ ! -e "$UNIX_TOOLKIT_TOOLS/archived-lock" ]
 }
 

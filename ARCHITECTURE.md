@@ -161,8 +161,11 @@ back to the alias recorded at acquisition, then to `unknown node`.
 The internal node ID is used for ownership checks.
 
 The no-argument `ut lock` checks the reserved ref across the registry
-in parallel, including repos without a local clone. Only locked repos
-are listed. An unreachable origin is reported and makes the list incomplete.
+in parallel, including repos without a local clone. Each locked repo is
+listed with its current owner alias and reason; unreachable origins are
+reported and make the list incomplete. The tag object is fetched without
+updating refs or FETCH_HEAD. For repos without a clone, the object is stored
+in `$XDG_CACHE_HOME/ut/lock-objects.git` (or `~/.cache` when unset).
 
 Mutation preflight checks all targets before self-update, autostash or
 fan-out. The owner may work and distribute under its reservation. Remote

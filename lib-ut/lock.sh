@@ -82,26 +82,55 @@ _lock_guard_path() {
 
 # Report only matching refs. The per-repo status command reads tag metadata.
 _lock_list_repo() {
-    local repo="$1" path url directory=. rows
+    local repo="$1" path url rows oid body owner alias reason
+    local -a git_cmd
     path=$(repo_dir "$repo") || return 1
     if [ -e "$path/.git" ]; then
         url=$(_lock_origin "$path") || { err "$repo: cannot resolve origin"; return 1; }
         [ -n "$url" ] || return 0
-        directory="$path"
+        git_cmd=(git -C "$path")
     else
         url=$(repo_url "$repo") || return 1
+        git_cmd=(git --git-dir="$UT_LOCK_CACHE")
     fi
-    rows=$(git -C "$directory" ls-remote --refs -- "$url" "$UT_LOCK_REF") || {
+    rows=$("${git_cmd[@]}" ls-remote --refs -- "$url" "$UT_LOCK_REF") || {
         err "$repo: cannot verify remote lock"
         return 1
     }
-    [ -z "$rows" ] || printf '[LOCKED] %s\n' "$repo"
+    [ -n "$rows" ] || return 0
+    oid=${rows%%$'\t'*}
+    "${git_cmd[@]}" fetch --no-tags --no-write-fetch-head "$url" "$oid" || {
+        err "$repo: cannot read remote lock"
+        return 1
+    }
+    body=$("${git_cmd[@]}" cat-file tag "$oid") || {
+        err "$repo: cannot read remote lock"
+        return 1
+    }
+    body=${body#*$'\n\n'}
+    [[ "$body" == owner=* ]] || {
+        err "$repo: invalid remote lock"
+        return 1
+    }
+    owner=$(printf '%s\n' "$body" | sed -n '1s/^owner=//p')
+    alias=$(_lock_nina_alias "$owner")
+    [ -n "$alias" ] || alias=$(printf '%s\n' "$body" | awk -F= '$1=="owner_alias" {print $2; exit}')
+    reason=$(printf '%s\n' "$body" | awk -F= '$1=="reason" {sub(/^[^=]*=/, ""); print; exit}')
+    alias=$(printf '%s' "${alias:-unknown node}" | tr '\t\r\n' '   ')
+    reason=$(printf '%s' "${reason:-unspecified}" | tr '\t\r\n' '   ')
+    printf '[LOCKED] %s owner=%s reason=%s\n' "$repo" "$alias" "$reason"
 }
 
 _lock_list() {
     local names results rc=0
     names=$(repos_all) || return 1
     _ut_tsv_load
+    UT_LOCK_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/ut/lock-objects.git"
+    if [ ! -d "$UT_LOCK_CACHE/objects" ]; then
+        mkdir -p "$(dirname "$UT_LOCK_CACHE")" || return 1
+        git init --bare --quiet "$UT_LOCK_CACHE" || return 1
+    fi
+    export UT_LOCK_CACHE
     results=$(
         local repo pid failed=0
         local -a pids=()
