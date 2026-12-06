@@ -57,7 +57,6 @@ konekochan	tool,app	Multi-cat oneko launcher with per-cat behaviors (circle, sta
 pdftool	tool	PDF table extraction and normalization CLI	active			
 adam	music	proyecto musical personal - baterias, patrones, composiciones	active	catwilo	/data/data/com.termux/files/home/musiq/adam	miau-dio
 nemu	tool	OSINT username CLI (Termux, data-driven)	active	catwilo		
-gao	tool,cli,core	CLI profesional para IA local (backend-agnostico, llama.cpp inicial)	active	catwilo		
 webscr	tool,cli,core	CDP-driven web automation CLI: daemon, navigate, interact, extract, intercept	active	catwilo		
 mnm	tool,cli,net,core	MITM proxy CLI for delegated web auth -- install, capture, export cookies	active	catwilo		
 wai	tool,cli,sec,net	WPA2 handshake capture CLI for authorized security labs	active	catwilo	
