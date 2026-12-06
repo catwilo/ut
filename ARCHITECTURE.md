@@ -95,8 +95,10 @@ two systems are independent and share only the name.
 
 `ut status [repo|--all]` is a local, read-only snapshot. It uses existing
 remote-tracking refs and never pulls registries, syncs miko tasks, calls
-GitHub, fetches repos, or opens SSH sessions. Repos missing locally are
-listed once and skipped.
+GitHub, fetches repos, or opens SSH sessions. The report groups repositories
+with issues, healthy repositories, and missing local clones. Its final summary
+lists every repository that is not OK; missing clones are explicitly marked as
+not inspected.
 
 Use `ut status --refresh [repo|--all]` when live data is needed. It fetches
 only cloned repos with an `origin`, checks GitHub only when authenticated,

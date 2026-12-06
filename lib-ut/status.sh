@@ -51,8 +51,10 @@ cmd_status() {
     _missing_file=$(mktemp "${TMPDIR:-/tmp}/ut-status-missing.XXXXXX")
     _cloud=$(mktemp "${TMPDIR:-/tmp}/ut-status-cloud.XXXXXX")
     _conflicts_file=$(mktemp "${TMPDIR:-/tmp}/ut-status-conflicts.XXXXXX")
+    _clean_file=$(mktemp "${TMPDIR:-/tmp}/ut-status-clean.XXXXXX")
+    _problems_file=$(mktemp "${TMPDIR:-/tmp}/ut-status-problems.XXXXXX")
     _snap_dir=$(mktemp -d "${TMPDIR:-/tmp}/ut-status.XXXXXX")
-    trap 'rm -f "$_tmp" "$_missing_file" "$_cloud" "$_conflicts_file"; rm -rf "$_snap_dir"' EXIT
+    trap 'rm -f "$_tmp" "$_missing_file" "$_cloud" "$_conflicts_file" "$_clean_file" "$_problems_file"; rm -rf "$_snap_dir"' EXIT
     printf "0 0\n" > "$_tmp"
     _remote_nodes=""
     _cloud_available=0
@@ -81,6 +83,7 @@ cmd_status() {
         info "use: ut status --refresh [repo|--all] for live checks"
     fi
 
+    printf '%sRepositorios con incidencias%s\n' "$H" "$Z"
     repos_for_target "$_tag" | while IFS= read -r repo; do
         read -r _t _i < "$_tmp"
         target="$(repo_dir "$repo")"
@@ -96,6 +99,7 @@ cmd_status() {
                 *" origin "*) ;;
                 *)
                     warn "$repo  no origin remote; fetch skipped"
+                    printf '%s\tno origin remote\n' "$repo" >> "$_problems_file"
                     _i=$((_i + 1))
                     printf '%s %s\n' "$_t" "$_i" > "$_tmp"
                     continue
@@ -105,6 +109,7 @@ cmd_status() {
             if ! git -C "$target" fetch --quiet origin; then
                 _rem="$(git -C "$target" remote get-url origin || printf 'unknown')"
                 err "$repo  remote unreachable: $_rem"
+                printf '%s\tremote unreachable\n' "$repo" >> "$_problems_file"
                 _i=$((_i + 1))
                 printf '%s %s\n' "$_t" "$_i" > "$_tmp"
                 continue
@@ -126,6 +131,7 @@ cmd_status() {
         read -r _br _a _b _d _u _s <<< "$_state"
         if [ "$_br" = "ERROR" ]; then
             err "$repo  git read failed"
+            printf '%s\tgit read failed\n' "$repo" >> "$_problems_file"
             _i=$((_i + 1))
             printf '%s %s\n' "$_t" "$_i" > "$_tmp"
             continue
@@ -150,17 +156,14 @@ cmd_status() {
 
         if [ "$_d" -eq 0 ] && [ "$_u" -eq 0 ] && [ "$_a" -eq 0 ] && [ "$_b" -eq 0 ] && [ "$_s" -eq 0 ] && [ "$_br" = "main" ] && [ -z "$_others" ] && [ "$_drift" -eq 0 ]; then
             if [ "$_status_refresh" -eq 1 ]; then
-                ok "$repo  clean"
+                printf '%s\tclean\n' "$repo" >> "$_clean_file"
+                git -C "$target" log --oneline -5 > "$_snap_dir/$repo.clean-log"
             else
-                ok "$repo  clean (cached refs)"
-            fi
-            if [ "$_status_refresh" -eq 1 ]; then
-                info "  cmd: git log --oneline -5"
-                git -C "$target" log --oneline -5
+                printf '%s\tclean (cached refs)\n' "$repo" >> "$_clean_file"
             fi
         else
             _i=$((_i + 1))
-            bold "$repo"
+            printf '%s%s%s\n' "$Y" "$repo" "$Z"
             _flags=""
             [ "$_d" -gt 0 ] && _flags="${_flags}dirty:$_d "
             [ "$_u" -gt 0 ] && _flags="${_flags}untracked:$_u "
@@ -169,6 +172,12 @@ cmd_status() {
             [ "$_s" -gt 0 ] && _flags="${_flags}stash:$_s "
             [ "$_br" != "main" ] && _flags="${_flags}branch:$_br "
             [ "$_drift" -eq 1 ] && _flags="${_flags}drift "
+            if [ -n "$_others" ]; then
+                _other_count="$(printf '%s\n' "$_others" | wc -l | tr -d ' ')"
+                _flags="${_flags}branches:$_other_count "
+            fi
+            _flags="${_flags% }"
+            printf '%s\t%s\n' "$repo" "$_flags" >> "$_problems_file"
             [ -n "$_flags" ] && warn "  $_flags"
             info "  cmd: git status --short"
             git -C "$target" status --short
@@ -232,22 +241,51 @@ cmd_status() {
     done
 
     read -r _total _issues < "$_tmp"
-    if [ -s "$_missing_file" ]; then
-        bold "repos not cloned locally (not inspected):"
-        sort "$_missing_file" | while IFS= read -r _missing; do
-            [ -n "$_missing" ] && printf '  %s\n' "$_missing"
-        done
+    if [ ! -s "$_problems_file" ]; then
+        printf '  %sNinguna%s\n' "$G" "$Z"
     fi
     if [ -s "$_conflicts_file" ]; then
-        bold "repos con conflictos sin resolver:"
+        printf '\n%sRepositorios con conflictos sin resolver%s\n' "$R" "$Z"
         while IFS= read -r _conflict_line; do
-            printf '  %s\n' "$_conflict_line"
+            printf '  %s%s%s\n' "$R" "$_conflict_line" "$Z"
         done < "$_conflicts_file"
     fi
+    printf '\n%sRepositorios OK%s\n' "$H" "$Z"
+    while IFS=$'\t' read -r _clean_repo _clean_detail; do
+        printf '  %s[OK]%s %s  %s%s%s\n' "$G" "$Z" "$_clean_repo" "$D" "$_clean_detail" "$Z"
+        if [ -f "$_snap_dir/$_clean_repo.clean-log" ]; then
+            printf '  %s$ git log --oneline -5%s\n' "$C" "$Z"
+            cat "$_snap_dir/$_clean_repo.clean-log"
+        fi
+    done < "$_clean_file"
+    [ -s "$_clean_file" ] || printf '  %sNinguno%s\n' "$D" "$Z"
     _missing_count=0
     [ ! -s "$_missing_file" ] || _missing_count="$(wc -l < "$_missing_file" | tr -d ' ')"
+    printf '\n%sRepositorios sin clon local (no inspeccionados: %s)%s\n' "$H" "$_missing_count" "$Z"
+    if [ -s "$_missing_file" ]; then
+        sort "$_missing_file" | while IFS= read -r _missing; do
+            [ -n "$_missing" ] && printf '  %s%s%s\n' "$Y" "$_missing" "$Z"
+        done
+    else
+        printf '  %sNinguno%s\n' "$D" "$Z"
+    fi
     _clean=$((_total - _issues))
-    bold "[$_total inspected]  $_clean clean   $_issues with problems   $_missing_count not cloned"
+    printf '\n%sResumen%s  %s inspeccionados  %s%s OK%s  %s%s con incidencias%s  %s%s sin clon%s\n' \
+        "$H" "$Z" "$_total" "$G" "$_clean" "$Z" "$Y" "$_issues" "$Z" "$D" "$_missing_count" "$Z"
+    printf '%sNo estan OK%s\n' "$H" "$Z"
+    if [ -s "$_problems_file" ]; then
+        while IFS=$'\t' read -r _problem_repo _problem_detail; do
+            printf '  %s%s%s  %s%s%s\n' "$Y" "$_problem_repo" "$Z" "$D" "$_problem_detail" "$Z"
+        done < "$_problems_file"
+    fi
+    if [ -s "$_missing_file" ]; then
+        sort "$_missing_file" | while IFS= read -r _missing; do
+            [ -n "$_missing" ] && printf '  %s%s%s  %ssin clon local%s\n' "$Y" "$_missing" "$Z" "$D" "$Z"
+        done
+    fi
+    if [ ! -s "$_problems_file" ] && [ ! -s "$_missing_file" ]; then
+        printf '  %sNinguno%s\n' "$G" "$Z"
+    fi
 }
 
 # cloud_snapshot <outfile> -- write GitHub repo names; nonzero on API failure.

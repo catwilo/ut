@@ -83,14 +83,15 @@ EOF_GH
     run bash "$UT_BIN" status missing
 
     [ "$status" -eq 0 ]
-    [[ "$output" == *"repos not cloned locally (not inspected):"* ]]
+    [[ "$output" == *"Repositorios sin clon local (no inspeccionados: 1)"* ]]
     [ "$(grep -c '^  missing$' <<< "$output")" -eq 1 ]
-    grep -Fq "[0 inspected]  0 clean   0 with problems   1 not cloned" <<< "$output"
+    [[ "$output" == *"Resumen  0 inspeccionados  0 OK  0 con incidencias  1 sin clon"* ]]
+    [[ "$output" == *$'No estan OK\n  missing  sin clon local'* ]]
     ! grep -Eq 'fetch|pull' "$HOME/git.calls"
     [ ! -e "$HOME/nya.calls" ]
 }
 
-@test "status ends with repos and paths that have unresolved conflicts" {
+@test "status groups unresolved conflicts and lists the repo in the final summary" {
     _seed_tsv repo core test active
     local_repo="$(_seed_clone repo)"
     git -C "$local_repo" checkout -qb other
@@ -107,6 +108,27 @@ EOF_GH
     run bash "$UT_BIN" status repo
 
     [ "$status" -eq 0 ]
-    [[ "$output" == *$'repos con conflictos sin resolver:\n  repo\t1 archivo(s) con conflicto: README.md'* ]]
-    [[ "$output" == *$'\n  repo\t1 archivo(s) con conflicto: README.md\n'* ]]
+    [[ "$output" == *"Repositorios con conflictos sin resolver"* ]]
+    [[ "$output" == *$'repo\t1 archivo(s) con conflicto: README.md'* ]]
+    [[ "$output" == *$'No estan OK\n  repo  '* ]]
+}
+
+@test "status groups healthy repos and ends with only non-OK repos" {
+    _seed_tsv healthy core test active
+    _seed_tsv dirty core test active
+    _seed_tsv missing core test active
+    _seed_clone healthy
+    dirty_repo="$(_seed_clone dirty)"
+    printf 'change\n' > "$dirty_repo/change.txt"
+
+    run bash "$UT_BIN" status --all
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Repositorios con incidencias"* ]]
+    [[ "$output" == *"Repositorios OK"* ]]
+    [[ "$output" == *"Resumen  2 inspeccionados  1 OK  1 con incidencias  1 sin clon"* ]]
+    final_list="${output##*No estan OK}"
+    [[ "$final_list" == *"dirty  untracked:1"* ]]
+    [[ "$final_list" == *"missing  sin clon local"* ]]
+    [[ "$final_list" != *"healthy"* ]]
 }
