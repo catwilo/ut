@@ -24,6 +24,18 @@ if _ut_use_color 1; then
     B=$'\033[1m'; Z=$'\033[0m'
 fi
 
+# repo_color <tool> -- terminal color for a repo owner tool.
+# Follow the same NO_COLOR and TTY rules as the rest of ut output.
+repo_color() {
+    _ut_use_color 1 || return 0
+    case "${1:-}" in
+        miau-dio) printf '\033[93m' ;;
+        rpx)      printf '\033[91m' ;;
+        ksite)    printf '\033[94m' ;;
+        *)        printf '\033[92m' ;;
+    esac
+}
+
 _ut_message() {
     local code="$1" label="$2" stream="$3" color='' reset=''
     shift 3

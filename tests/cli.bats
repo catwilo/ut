@@ -87,6 +87,14 @@ _seed_empty_tsv() {
     ! grep -qx '  b' <<< "$output"
 }
 
+@test "ut list imprime repos y no falla al colorear herramientas" {
+    printf "name\ttags\tdesc\tstate\towner\tpath\ttool\nrepo-a\tcore\tdesc\tactive\tu\t\trpx\nrepo-b\tweb\tdesc\tactive\tu\t\tksite\n" > "$TSV"
+    run _ut list
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"repo-a"* ]]
+    [[ "$output" == *"repo-b"* ]]
+}
+
 @test "ut machines usa nina status para enumerar nodos" {
     _seed_empty_tsv
     cat > "$BIN/nya" <<'FAKE_NYA'

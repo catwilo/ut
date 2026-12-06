@@ -16,6 +16,7 @@ two systems are independent and share only the name.
 |---|---|
 | `ut` | Entrypoint. Parse command, source libs, dispatch. ~145 lines. |
 | `repos.tsv` | Registry. TSV: name, tags, description, state, owner, path. Source of truth. Column 6 (path) is optional; empty means standard location. |
+| `lib-ut/output.sh` | Shared messages, palette, and owner-tool colors for repo listings. |
 | `lib-ut/*.sh` | Command implementations, one concern per file. |
 | `ut-collect.sh` | POSIX collector. Emits per-repo git state for `ut machines diff`. |
 | `install.sh` | Symlinks `ut` into PATH; populates git hooks in all repos. |
