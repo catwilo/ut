@@ -76,6 +76,6 @@ sync-core	tool,core	Shared node synchronization engine for toolkit tools	active	
 play-confirm	tool,cli,core	Standalone confirmation sound command for toolkit tools	active	catwilo	
 ito	tool	Agenda, countdown timers, habit tracking, and personal journal	active	catwilo	
 asctan	tool	Lightweight ASCII terminal animations	active	catwilo	
-ito-data	data	Private data for Ito agenda, notebooks, and habits	active	catwilo	/data/data/com.termux/files/home/.ito
+ito-data	data	Private data for Ito agenda, notebooks, and habits	active	catwilo	~/.ito
 escritorio-tubos	project	Diseno parametrico en OpenSCAD de un escritorio con estructura de tubos	active	catwilo	
 gao	uncat	auto-registered	active	catwilo	

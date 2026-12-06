@@ -131,12 +131,14 @@ starting work, and keep the reserved tag out of manual tag maintenance.
 
 ### Custom paths (repos.tsv column 6)
 
-Every repos.tsv row has an optional 6th column with an absolute path.
+Every repos.tsv row has an optional 6th column for a path.
 Empty means the standard location (`$DST/<repo>`, i.e.
-`~/unix-toolkit-tools/<repo>`). Non-empty means that exact path is used
-by every ut command that touches the repo's files. Set at creation with
-`ut new ... --at <dir>`, honored by `path`, `list local`, `install`,
-`info`, `branch`, `ship`, `distribute`, `unclone`, `rename`.
+`~/unix-toolkit-tools/<repo>`). An absolute path is used when it exists
+on the current node; otherwise UT falls back to the standard location.
+A `~/...` path expands under each node's home and remains the clone
+destination even before it exists. Custom paths are honored by `path`,
+`list local`, `install`, `info`, `branch`, `ship`, `distribute`,
+`unclone`, and `rename`.
 
 No other command may hardcode `$DST/$repo`. All path resolution goes
 through the `repo_dir` helper (lib-ut/query.sh).

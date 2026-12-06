@@ -49,6 +49,11 @@ repo_dir() {
     [ -z "$_rd_repo" ] && { err "repo_dir: empty repo"; return 1; }
     [ "$_UT_TSV_LOADED" -eq 1 ] || _ut_tsv_load
     _rd_path="${_UT_TSV_PATH[$_rd_repo]:-}"
+    # Home-relative paths are portable across nodes and remain the clone
+    # destination when the checkout does not exist yet.
+    case "$_rd_path" in
+        "~/"*) printf '%s/%s\n' "$HOME" "${_rd_path#\~/}"; return ;;
+    esac
     # The path column is written on the machine that first registered the
     # repo. repos.tsv travels by git to every node, so on a different
     # platform (Termux absolute paths carried to Debian) that stored path

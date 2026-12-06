@@ -78,8 +78,9 @@ two systems are independent and share only the name.
   repo is the source of truth).
 - **All repo path resolution goes through `repo_dir`.** No file under
   `lib-ut/` may hardcode `$DST/$repo` (except `query.sh` itself, where
-  the fallback lives). The repo lives either at `$DST/<repo>` (col 6
-  empty) or at the exact path stored in col 6. Commands that touch the
+  the fallback lives). The repo lives at `$DST/<repo>` when col 6 is
+  empty or points to a missing absolute path. A `~/...` path in col 6
+  resolves under the current node's home, even before clone. Commands that touch the
   filesystem -- `info`, `list local`, `install`, `branch`, `ship`,
   `distribute`, `unclone`, `rename` -- all call `repo_dir`. New commands
   must do the same; a grep for `$DST/` outside `query.sh` should return

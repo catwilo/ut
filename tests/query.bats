@@ -33,6 +33,14 @@ setup() { setup_env; }
     [ "$output" = "$UNIX_TOOLKIT_TOOLS/myrepo" ]
 }
 
+@test "repo_dir: home-relative path is used before clone" {
+    _seed_tsv myrepo "core" "desc" active '~/.ito'
+    _reload_cache
+    run repo_dir myrepo
+    [ "$status" -eq 0 ]
+    [ "$output" = "$HOME/.ito" ]
+}
+
 @test "repo_dir: nombre vacio falla" {
     run repo_dir ""
     [ "$status" -ne 0 ]
