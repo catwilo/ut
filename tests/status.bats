@@ -132,3 +132,18 @@ EOF_GH
     [[ "$final_list" == *"missing  sin clon local"* ]]
     [[ "$final_list" != *"healthy"* ]]
 }
+
+@test "status reports stash-only repos and lists saved work" {
+    _seed_tsv repo core test active
+    local_repo="$(_seed_clone repo)"
+    printf "change\n" > "$local_repo/README.md"
+    git -C "$local_repo" stash push -m "saved work"
+
+    run bash "$UT_BIN" status repo
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"stash:1"* ]]
+    [[ "$output" == *"stash@{0}: On main: saved work"* ]]
+    [[ "$output" == *"No estan OK"* ]]
+    [[ "$output" == *"repo  stash:1"* ]]
+}

@@ -181,6 +181,10 @@ cmd_status() {
             [ -n "$_flags" ] && warn "  $_flags"
             info "  cmd: git status --short"
             git -C "$target" status --short
+            if [ "$_s" -gt 0 ]; then
+                info "  cmd: git stash list"
+                git -C "$target" stash list
+            fi
             info "  cmd: git branch -v --no-merged main"
             git -C "$target" branch -v --no-merged main
             info "  cmd: git log --oneline -5"

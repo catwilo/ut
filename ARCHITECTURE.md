@@ -100,6 +100,10 @@ with issues, healthy repositories, and missing local clones. Its final summary
 lists every repository that is not OK; missing clones are explicitly marked as
 not inspected.
 
+A stash counts as an issue even when the working tree is clean. The issue
+flags include `stash:N`, and the detailed report prints `git stash list` so
+the saved entries remain visible during handoff.
+
 Use `ut status --refresh [repo|--all]` when live data is needed. It fetches
 only cloned repos with an `origin`, checks GitHub only when authenticated,
 and compares only nodes Nina currently marks active. `--remote` remains an
