@@ -25,7 +25,7 @@
 # ---------------------------------------------------------------------------
 # _distribute_remote_cmd <repo> <do_install> <expected_commit> [lock_oid]
 #   Arma el comando remoto que hace todo el trabajo por nodo:
-#     1. resolver path con `ut path <repo>`; si no existe, `ut install`.
+#     1. resolver path con `ut path <repo>`; si no existe, clonar el repo.
 #     2. verificar el lock y actualizar main con sync-core.
 #     3. si do_install=1 y hay install.sh, correrlo. Si el repo declara
 #        .ut-install-root, correr con sudo. Sin TTY, sudo falla rapido
@@ -39,7 +39,7 @@ _distribute_remote_cmd() {
     printf 'export PATH="$HOME/.local/bin:$PATH"\n'
     printf 'rpath="$(ut path %s 2>/dev/null || true)"\n' "$_drc_repo"
     printf 'if [ -z "$rpath" ] || [ ! -d "$rpath/.git" ]; then\n'
-    printf '    ut install %s\n' "$_drc_repo"
+    printf '    ut clone %s/%s\n' "$GITHUB_USER" "$_drc_repo"
     printf '    rpath="$(ut path %s)"\n' "$_drc_repo"
     printf 'fi\n'
     printf 'cd "$rpath"\n'

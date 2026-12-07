@@ -57,7 +57,6 @@ for code. Global sync is for explicit manual use.
     ut clone <tag>             clone only repos with that tag
     ut clone <owner/repo>...   clone any GitHub repo (own, shared, public)
                                auto-registers on success
-    ut install <repo>          deprecated alias of ut clone <repo>
     ut branch <repo> <branch>  pull+rebase, create branch (autostash)
     ut ship <repo>             rebase+merge+push, delete branch
 
@@ -125,7 +124,6 @@ starting work, and keep the reserved tag out of manual tag maintenance.
     ut new <repo> <tags> '<desc>'      create + clone + distribute to nodes
     ut new ... --at <dir>              clone under <dir>/<repo> instead of $DST
                                        (custom path stored in repos.tsv col 6)
-    ut create <repo> <tags> '<desc>'   create on GitHub only (alias of new)
     ut delete <repo>                   delete on GitHub + untrack + trash
     ut rename <old> <new>              rename on GitHub + propagate to nodes
 

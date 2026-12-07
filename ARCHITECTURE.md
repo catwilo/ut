@@ -88,7 +88,7 @@ two systems are independent and share only the name.
 - **Remote distribute resolves the path dynamically.** `_remote_repo_path`
   asks each remote to print `ut path <repo>` and checks that the result
   actually contains a `.git` before treating it as cloned. If it does
-  not, the remote falls back to `ut install <repo>`, which honors the
+   not, the remote falls back to `ut clone <owner/repo>`, which honors the
   same column 6. Custom paths therefore work across nodes without any
   hardcoded knowledge on the origin side.
 

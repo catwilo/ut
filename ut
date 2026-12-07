@@ -70,7 +70,6 @@ FLUJO / de un fallo a un arreglo
 
 GITHUB / crear y administrar el remoto
   ut new <repo> <tags> '<desc>' [--at <path>] -- crea, clona y distribuye
-  ut create <repo> <tags> '<desc>'           -- alias de new
   ut rename <viejo> <nuevo>                 -- renombra y propaga a los nodos
   ut delete <repo>                          -- elimina en GitHub; destructivo
 
@@ -90,7 +89,6 @@ CLONAR / traer repos
   ut clone core                -- clona repos con el tag core
   ut clone --all               -- clona todos los activos
   ut clone <owner/repo>...      -- clona y registra repos de GitHub
-  ut install <repo>            -- alias de clone; deprecado
 
 GIT / operaciones por alcance
   ut sync [repo|tag|--all]      -- actualiza ut y sincroniza el alcance
@@ -168,7 +166,6 @@ case "$CMD" in
     run)      cmd_run      "$@" ;;
     list)     cmd_list     "$@" ;;
     clone)    cmd_clone    "$@" ;;
-    install)  cmd_install  "$@" ;;
     diff)     cmd_diff     "$@" ;;
     tag)      cmd_tag      "$@" ;;
     reconcile) cmd_reconcile "$@" ;;
@@ -180,7 +177,6 @@ case "$CMD" in
     pause)    cmd_pause    "$@" ;;
     resume)   cmd_resume   "$@" ;;
     archive)  cmd_archive  "$@" ;;
-    create)     cmd_create     "$@" ;;
     delete)     cmd_delete     "$@" ;;
     rename)     cmd_rename     "$@" ;;
     info)       cmd_info       "$@" ;;

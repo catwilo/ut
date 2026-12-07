@@ -334,7 +334,7 @@ _lock_preflight() {
         run)
             scope=$(repos_for_target "${2:-}") || return 1
             ;;
-        clone|install)
+        clone)
             _lock_guard_path ut "$(dirname "$TSV")" || return 1
             return 0
             ;;
@@ -348,7 +348,7 @@ _lock_preflight() {
             done
             return 0
             ;;
-        new|create)
+        new)
             _lock_guard_path ut "$(dirname "$TSV")" || return 1
             return 0
             ;;

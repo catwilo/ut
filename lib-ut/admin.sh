@@ -5,7 +5,7 @@
 
 # _tsv_publish <msg> -- commit and push repos.tsv so a registry change
 # reaches every node. Without this, a create/rename/delete/untrack stays local and
-# other nodes cannot resolve the repo (ut install fails there).
+# other nodes cannot resolve the repo (remote clone fallback fails there).
 _tsv_publish() {
     _p_msg="$1"
     _p_dir="$(dirname "$TSV")"
@@ -28,12 +28,6 @@ _tsv_publish() {
     # Registry changed: rebuild the path cache so later lookups in the same
     # process see the new rows.
     _tsv_reload
-}
-
-# cmd_create -- alias of cmd_new. Both names work; cmd_new is the single
-# implementation (creation + cloud init + node distribution).
-cmd_create() {
-    cmd_new "$@"
 }
 
 cmd_new() {

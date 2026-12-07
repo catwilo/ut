@@ -333,11 +333,6 @@ cmd_clone() {
     printf '\n'; cmd_list local
 }
 
-# cmd_install -- deprecated alias of cmd_clone.
-cmd_install() {
-    warn "ut install is deprecated, use: ut clone $*"
-    cmd_clone "$@"
-}
 cmd_diff() {
     _tag="${1:-}"
     _found=0
