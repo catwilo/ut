@@ -96,7 +96,7 @@ _distribute_remote_cmd() {
 # ---------------------------------------------------------------------------
 _distribute_one() {
     _do_repo="$1" _do_install="$2" _do_mode="$3"
-    local _published _local_main _checkout _dirty
+    local _published _local_main _checkout _dirty _local_alias _remote_aliases
 
     case "$_do_install" in 0|1) ;; *) die "_distribute_one: _do_install must be 0 or 1, got: $_do_install" ;; esac
     case "$_do_mode" in auto|mix|panes|quiet) ;; *) die "_distribute_one: _do_mode must be auto, mix, panes or quiet, got: $_do_mode" ;; esac
@@ -148,11 +148,26 @@ Ship them with 'ut ship $_do_repo' before distributing."
 
     _remote_cmd="$(_distribute_remote_cmd "$_do_repo" "$_do_install" "$_published" "${UT_DISTRIBUTE_LOCK_OID:-}")"
 
+    # Nina identifies the local node as the first valid status row. Nya's
+    # default @all source is remote-only; verify that source before delivery.
+    _local_alias="$(nina status 2>/dev/null | awk 'NF >= 4 && $1 !~ /^\[/ { print $1; exit }')" || return 1
+    [ -n "$_local_alias" ] || { err "no se pudo identificar el alias local con nina status"; return 1; }
+    _remote_aliases="$(nina status --remote-only 2>/dev/null | awk 'NF >= 4 && $1 !~ /^\[/ { print $1 }')" || return 1
+    if printf '%s\n' "$_remote_aliases" | grep -Fxq "$_local_alias"; then
+        err "nina incluyó el nodo local ($_local_alias) entre los destinos; se canceló la distribución"
+        return 1
+    fi
+    if [ -z "$_remote_aliases" ]; then
+        info "$_do_repo · sin nodos remotos (local: $_local_alias)"
+        return 0
+    fi
+    info "$_do_repo · local: $_local_alias; destinos: $(printf '%s\n' "$_remote_aliases" | awk 'NF { printf "%s%s", (n++ ? ", " : ""), $0 }')"
+
     # Delegar a nya. Si _do_mode=auto, no pasamos --mode: nya aplica su
     # auto-deteccion (CLIPSO_ACTIVE + TMUX + TTY). Si el invocador fijo
     # un modo explicito (--mix/--panes/--quiet), lo pasamos tal cual.
     if [ "$_do_mode" = "auto" ]; then
-        info "cmd: nya run @all -- <comando por nodo>  (mode=auto)"
+        info "distribute · $_do_repo"
         if nya run @all -- "$_remote_cmd"; then
             log_change "$_do_repo" "distribute"
             if [ "$_do_install" = "1" ]; then
@@ -161,7 +176,7 @@ Ship them with 'ut ship $_do_repo' before distributing."
             return 0
         fi
     else
-        info "cmd: nya run --mode $_do_mode @all -- <comando por nodo>"
+        info "distribute · $_do_repo (modo: $_do_mode)"
         if nya run --mode "$_do_mode" @all -- "$_remote_cmd"; then
             log_change "$_do_repo" "distribute"
             if [ "$_do_install" = "1" ]; then

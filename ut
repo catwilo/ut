@@ -3,6 +3,12 @@
 # usage: ut <command> [args]  -- run ut without args for full command list
 set -eu
 
+# Restore the usual terminal newline mapping if a previous full-screen
+# application left it disabled. This also keeps child commands aligned.
+if [ -t 1 ] || [ -t 2 ]; then
+    stty onlcr </dev/tty 2>/dev/null || true
+fi
+
 # Force gh (and every other CLI in its stack) to emit plain text on stderr
 # and stdout: no ANSI colors, no TTY-style box drawing, no interactive
 # pager. This removes the cause of the "weird characters" gh injects when

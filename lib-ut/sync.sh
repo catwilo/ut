@@ -4,17 +4,31 @@
 # sourced by ./ut; expects $TSV, $DST, $GITHUB_USER set by the entrypoint
 # depends on lib-ut/changelog.sh (log_change, used by cmd_push)
 
+_sync_print() {
+    local stream="$1" line="$2" ending=$'\n'
+    [ -t "$stream" ] && ending=$'\r\n'
+    printf '%s%s' "$line" "$ending" >&"$stream"
+}
+
+_sync_log() {
+    local file="$1" line
+    [ -s "$file" ] || return 0
+    while IFS= read -r line || [ -n "$line" ]; do
+        line="${line//$'\r'/}"
+        _sync_print 1 "      $line"
+    done < <(tail -n 8 "$file")
+}
+
 cmd_sync() {
     _tag="${1:-}"
-    info "cmd: git -C $(dirname "$(realpath "$0")") pull --rebase --autostash"
-    info "ut — self-update..."
+    _sync_print 1 "${H}SYNC${Z}  ·  ut"
     _self="$(dirname "$(realpath "$0")")"
     _err=$(mktemp "${TMPDIR:-/tmp}/ut-selfupdate-err.XXXXXX")
-    if git -C "$_self" pull --rebase --autostash 2>"$_err"; then
-        ok "ut updated"
+    if git -C "$_self" pull --rebase --autostash >"$_err" 2>&1; then
+        _sync_print 1 "  ut  ·  ${G}actualizado${Z}"
     else
-        warn "ut self-update failed:"
-        sed 's/^/    /' "$_err" >&2
+        _sync_print 1 "  ut  ·  ${R}ERROR al actualizar${Z}"
+        _sync_log "$_err"
     fi
     rm -f "$_err"
     gh auth status >/dev/null 2>&1 || die "gh not authenticated — run: gh auth login"
@@ -29,6 +43,8 @@ cmd_sync() {
         [ "$_r" = "unix-toolkit" ] && continue
         printf '%s\t%s\t%s\n' "$_r" "$(repo_dir "$_r")" "$(repo_url "$_r")"
     done)
+    _sync_print 1 ""
+    _sync_print 1 "${H}REPOSITORIOS${Z}"
     _outfile=$(mktemp "${TMPDIR:-/tmp}/ut-sync-out.XXXXXX")
     _err_dir=$(mktemp -d "${TMPDIR:-/tmp}/ut-sync-err.XXXXXX")
     export _err_dir
@@ -64,21 +80,25 @@ cmd_sync() {
             fi' _ {} > "$_outfile"
     fi
     errors=0
+    _name_width=$(printf '%s\n' "$_pairs" | awk -F '\t' 'length($1)>n {n=length($1)} END {print (n<11 ? 11 : n)}')
+    _sync_print 1 "  $(printf '%-*s  %s' "$_name_width" REPOSITORIO RESULTADO)"
     while IFS=$'\t' read -r _st _r _what; do
         case "$_st" in
-            ok)   ok "$_r $_what" ;;
+            ok)   _sync_print 1 "  $(printf '%-*s  ' "$_name_width" "$_r")${G}${_what}${Z}" ;;
             fail)
-                err "$_r — $_what"
-                [ -s "$_err_dir/$_r.log" ] && sed "s/^/    /" "$_err_dir/$_r.log" >&2
+                _sync_print 1 "  $(printf '%-*s  ' "$_name_width" "$_r")${R}ERROR: ${_what}${Z}"
+                _sync_log "$_err_dir/$_r.log"
                 errors=$((errors+1))
                 ;;
         esac
-    done < "$_outfile"
+    done < <(sort -t $'\t' -k2,2 "$_outfile")
     rm -f "$_outfile"; rm -rf "$_err_dir"
+    _sync_print 1 ""
     if [ "$errors" -ne 0 ]; then
-        err "$errors repo(s) failed"; exit 1
+        _sync_print 1 "${R}SYNC  ·  $errors repo(s) failed${Z}"
+        exit 1
     fi
-    ok "all repos synced"
+    _sync_print 1 "${G}SYNC  ·  all repos synced${Z}"
 }
 
 cmd_fetch() {

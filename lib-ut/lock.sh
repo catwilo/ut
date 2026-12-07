@@ -279,8 +279,36 @@ cmd_unlock() {
     else
         [ "$(_lock_owner)" = "$(node_id)" ] || { _lock_report "$repo" >&2; die 'only the owner node can unlock'; }
     fi
+    _unlock_check_remote_branches "$repo" || return 1
     git -C "$path" push "--force-with-lease=$UT_LOCK_REF:$_lock_oid" "$url" ":$UT_LOCK_REF" || return 1
     ok "$repo unlocked"
+}
+
+_unlock_check_remote_branches() {
+    local repo="$1" aliases alias result failed=0 remote_command quoted_repo run_dir log_path detail
+    aliases="$(nina status --remote-only 2>/dev/null | awk 'NF >= 4 && $1 !~ /^\[/ {print $1}')" || {
+        err "$repo: cannot check remote branches; lock remains"
+        return 1
+    }
+    [ -n "$aliases" ] || return 0
+    printf -v quoted_repo '%q' "$repo"
+    remote_command="rpath=\$(ut path $quoted_repo) && [ -d \"\$rpath/.git\" ] || { echo 'repository clone missing' >&2; exit 1; }; branch=\$(git -C \"\$rpath\" branch --show-current) || exit 1; [ \"\$branch\" = main ] || { echo \"checked out on \$branch, expected main\" >&2; exit 1; }"
+    while IFS= read -r alias; do
+        [ -n "$alias" ] || continue
+        if ! result="$(nya -m quiet "$alias" -- "$remote_command" 2>&1)"; then
+            err "$repo: cannot unlock; $alias is not ready (lock remains)"
+            run_dir="$(printf '%s\n' "$result" | sed -n 's/.*logs: //p' | tail -n 1)"
+            log_path="${run_dir%)}"
+            if [ -n "$log_path" ] && [ -r "$log_path/$alias.log" ]; then
+                detail="$(tr '\r' '\n' < "$log_path/$alias.log" | tail -n 8 | sed '/^[[:space:]]*$/d')"
+                [ -z "$detail" ] || while IFS= read -r line; do err "  $line"; done <<< "$detail"
+            elif [ -n "$result" ]; then
+                err "  $result"
+            fi
+            failed=1
+        fi
+    done <<< "$aliases"
+    [ "$failed" -eq 0 ]
 }
 
 # Preflight the entire write scope before any self-update, autostash,
