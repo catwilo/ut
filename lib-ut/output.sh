@@ -30,7 +30,7 @@ repo_color() {
     _ut_use_color 1 || return 0
     case "${1:-}" in
         miau-dio) printf '\033[93m' ;;
-        rpx)      printf '\033[91m' ;;
+        pppdf)      printf '\033[91m' ;;
         ksite)    printf '\033[94m' ;;
         *)        printf '\033[92m' ;;
     esac

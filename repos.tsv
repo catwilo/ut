@@ -29,11 +29,11 @@ ecosystem-spec	docs	especificacion tecnica del ecosistema unix-toolkit	active	ca
 BaquiaRaudal	client,web	Multi-tenant business OS (NestJS+Next.js+Neon) -- MVP: plant inventory catalog	active	catwilo		
 es3c28p-firmware	firmware,esp32,embedded,audio,display,ble,es3c28p	Professional C firmware for ES3C28P (ESP32-S3) board using ESP-IDF 5.5	active	catwilo		
 pppdf	core,tool,docs	sistema documental estandar para reportes institucionales de cualquier tipo/tema/asociacion	active	catwilo	/home/u/unix-toolkit-tools/pppdf	
-biblio-convocat	client,docs,rpx-report	convocatoria biblioteca municipal cultura llanera	active	catwilo		rpx
+biblio-convocat	client,docs,pppdf-report	convocatoria biblioteca municipal cultura llanera	active	catwilo		pppdf
 ut	core,tool	self-hosted repo manager and dev toolkit root	active	catwilo		
 anydesk-install	uncat	uncatalogued -- pending review	active	catwilo		
 catwilo	uncat,core	uncatalogued -- pending review	active	catwilo		
-lucituris	docs,client,rpx-report	reporte rpx	active	catwilo		rpx
+lucituris	docs,client,pppdf-report	reporte pppdf	active	catwilo		pppdf
 asamtefur-registro	app,react-native	App React Native para registro de jornadas de trabajo en el predio de ASAMTEFUR	active	catwilo		
 prometeia	client	CRM para idea de empresa	active	catwilo		
 monetizar-personal	personal	proyectos y tareas para monetizacion personal	active	catwilo		
@@ -42,11 +42,11 @@ clubDeLectura	client	club de lectura -- documentacion de cliente, ideas y gestio
 campana	project,client,multimedia	Arquitectura multimedia, redes sociales y documentacion de proyectos	active	catwilo		
 debux	tool,env	minimal graphical Linux environment for web dev from Android		catwilo		
 gya	tool	wrapper CLI para gallery-dl + yt-dlp en Termux		catwilo		
-hardware-bom	core,infra,rpx-report	Bill of Materials de hardware compartido: BaquiaRaudal + proyecto rack sobre infraestructura multiproposito	active	catwilo		rpx
+hardware-bom	core,infra,pppdf-report	Bill of Materials de hardware compartido: BaquiaRaudal + proyecto rack sobre infraestructura multiproposito	active	catwilo		pppdf
 orcdroid	tool core	Android remoto en Oracle Cloud via Waydroid y Sunshine	active	catwilo		
 ksite	tool,web,core	gestor de sitios web local y desplegado -- provider-agnostico	active	catwilo		
 arepa-pos	client,web	repo compartido por Kbaulo -- a investigar y poblar tareas iniciales en miko	active	Kbaulo		
-sustentacion-bom	core,infra,rpx-report	Documento de sustentación de la iniciativa BaquiaRaudal: Villanueva Digital	active			rpx
+sustentacion-bom	core,infra,pppdf-report	Documento de sustentación de la iniciativa BaquiaRaudal: Villanueva Digital	active			pppdf
 aula-lego	docs,project	Documentación en texto plano de talleres y cursos de robótica educativa con LEGO	active			
 biblio-web	client,web	sitio web estatico biblioteca municipal - clon arquitectonico de VocesDelCampo (React+Vite+ksite)	active			ksite
 iglesia-auto	client,automation	Automatizacion y herramientas digitales para la Iglesia Panamericana	active			
@@ -65,7 +65,7 @@ nodorin	util,infra,core	Multi-platform node bootstrap: Termux (runit) + Debian (
 kya	tool,core	canonical LLM content manager: contract, conventions, agents, skills	active	catwilo	
 nya	tool,core	node orchestrator: fan-out, exec, transfer, clip across nodes	active	catwilo	
 kura	tool util net infra core	gestor distribuido de archivos content-addressed	active	catwilo	
-biblioteca-plan-estrategico	docs,rpx-report	Plan estrategico de la biblioteca municipal - Villanueva	active	catwilo	
+biblioteca-plan-estrategico	docs,pppdf-report	Plan estrategico de la biblioteca municipal - Villanueva	active	catwilo
 pty	tool,cli,core	captura de comandos bajo pty con historial por hash	active	catwilo	/data/data/com.termux/files/home/unix-toolkit-tools/pty
 termux-launcher	uncat	auto-registered	active	PickleHik3	
 desktop	tool,env	Shared desktop environment for Debian and Termux	active	catwilo	

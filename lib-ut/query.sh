@@ -245,7 +245,7 @@ cmd_list() {
 {
     tool = $7
     if (tool == "miau-dio") g = 1
-    else if (tool == "rpx") g = 2
+    else if (tool == "pppdf") g = 2
     else if (tool == "ksite") g = 3
     else g = 4
     bucket[g] = bucket[g] $1 "\001" $2 "\001" $3 "\001" $4 "\001" $5 "\001" $6 "\001" $7 "\n"
