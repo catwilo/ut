@@ -21,7 +21,7 @@ correccionLatex	client,arc	LaTeX university stats assignment correction -- close
 aliceboard	tool,android	Android keyboard (Unexpected Keyboard base, GPL-3) with single-finger shell/SSH layout	active	catwilo		
 hotspot	tool,net	hotspot manager via nmcli (anita/up/down/status/remove)	active	catwilo		
 deadd-setup	cfg,tool	deadd notification center config + scripts	active	catwilo		
-ppoint-tool	tool,cli,core	Presentation engine: Markdown+Frontmatter to PPTX/PDF/HTML	active	catwilo		
+pppoint	tool,cli,core	Presentation engine: Markdown+Frontmatter to PPTX/PDF/HTML	active	catwilo	/home/u/unix-toolkit-tools/pppoint	
 RoomBookingDashboard	client,web	SPFx room reservation dashboard for client tenant	active	catwilo		
 mkit	tool,cli,core	LLM file ops toolkit -- anchor/write/patch/verify CLI	active	catwilo		
 miau-dio	audio,core	CLI modular para sintesis y gestion de ideas musicales	active	catwilo		
