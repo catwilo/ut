@@ -233,5 +233,37 @@ PY
 
     run _tsv_publish "untrack new"
     [ "$status" -ne 0 ]
-    [[ "$output" == *"repos.tsv push failed"* ]]
+    [[ "$output" == *"repos.tsv could not be rebased"* ]]
+}
+
+
+@test "tsv_publish: merges distinct concurrent repo registrations and retries push" {
+    local remote="$BATS_TEST_TMPDIR/registry.git"
+    local other="$BATS_TEST_TMPDIR/other"
+    git init -q --bare "$remote"
+    git --git-dir="$remote" symbolic-ref HEAD refs/heads/main
+    git init -q -b main "$UT_HOME"
+    git -C "$UT_HOME" config user.name test
+    git -C "$UT_HOME" config user.email test@example.invalid
+    printf "name\ttags\tdesc\tstate\towner\tpath\nbase\tcore\tbase\tactive\tme\t\n" > "$TSV"
+    git -C "$UT_HOME" add repos.tsv
+    git -C "$UT_HOME" commit -q -m initial
+    git -C "$UT_HOME" remote add origin "$remote"
+    git -C "$UT_HOME" push -q -u origin main
+
+    git clone -q "$remote" "$other"
+    git -C "$other" config user.name other
+    git -C "$other" config user.email other@example.invalid
+    printf "remote-only\ttool\tremote\tactive\tme\t\n" >> "$other/repos.tsv"
+    git -C "$other" add repos.tsv
+    git -C "$other" commit -q -m remote-add
+    git -C "$other" push -q origin main
+
+    printf "local-only\ttool\tlocal\tactive\tme\t\n" >> "$TSV"
+    run _tsv_publish "register local-only"
+    [ "$status" -eq 0 ]
+    grep -q '^remote-only	' "$TSV"
+    grep -q '^local-only	' "$TSV"
+    git -C "$UT_HOME" fetch -q origin main
+    [ "$(git -C "$UT_HOME" rev-parse HEAD)" = "$(git -C "$UT_HOME" rev-parse FETCH_HEAD)" ]
 }

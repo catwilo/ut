@@ -312,3 +312,19 @@ STUB
     [ -z "$(git --git-dir="$REMOTE" ls-tree "$oid")" ]
     [ "$(git --git-dir="$REMOTE" rev-list --count "$oid")" -eq 1 ]
 }
+
+
+@test "lock preflight lets new and clone add registry rows without locking ut" {
+    _lock_guard_path() {
+        printf 'registry lock was checked'
+        return 1
+    }
+
+    run _lock_preflight new
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+
+    run _lock_preflight clone owner/repo
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+}

@@ -334,8 +334,9 @@ _lock_preflight() {
         run)
             scope=$(repos_for_target "${2:-}") || return 1
             ;;
-        clone)
-            _lock_guard_path ut "$(dirname "$TSV")" || return 1
+        clone|new)
+            # Clones are read-only and registry additions merge by row name
+            # during _tsv_publish, so these operations stay lock-free.
             return 0
             ;;
         reconcile)
@@ -346,10 +347,6 @@ _lock_preflight() {
                 _registry_has "$repo" && continue
                 _lock_guard_path "$repo" "$directory" || return 1
             done
-            return 0
-            ;;
-        new)
-            _lock_guard_path ut "$(dirname "$TSV")" || return 1
             return 0
             ;;
         *) return 0 ;;

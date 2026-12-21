@@ -6,27 +6,114 @@
 # _tsv_publish <msg> -- commit and push repos.tsv so a registry change
 # reaches every node. Without this, a create/rename/delete/untrack stays local and
 # other nodes cannot resolve the repo (remote clone fallback fails there).
+_tsv_merge_unmerged() {
+    _m_dir=$1
+    python3 - "$_m_dir" <<'PYEOF'
+import subprocess
+import sys
+from pathlib import Path
+
+repo = sys.argv[1]
+
+def read_stage(stage):
+    raw = subprocess.check_output(
+        ["git", "-C", repo, "show", f":{stage}:repos.tsv"]
+    ).decode("utf-8")
+    lines = raw.splitlines()
+    if not lines:
+        raise SystemExit("repos.tsv stage is empty")
+    header = lines[0]
+    rows = {}
+    for line in lines[1:]:
+        if not line:
+            continue
+        fields = line.split("\t")
+        if fields[0] in rows:
+            raise SystemExit(f"duplicate registry row: {fields[0]}")
+        rows[fields[0]] = line
+    return header, rows
+
+header, base = read_stage(1)
+_, ours = read_stage(2)
+_, theirs = read_stage(3)
+merged = []
+order = list(ours)
+order.extend(name for name in theirs if name not in ours)
+for name in order:
+    before = base.get(name)
+    local = ours.get(name)
+    remote = theirs.get(name)
+    if local == remote:
+        chosen = local
+    elif local == before:
+        chosen = remote
+    elif remote == before:
+        chosen = local
+    else:
+        raise SystemExit(
+            f"concurrent edits conflict for repo {name}; resolve manually"
+        )
+    if chosen is not None:
+        merged.append(chosen)
+
+Path(repo, "repos.tsv").write_text(header + "\n" + "".join(row + "\n" for row in merged))
+PYEOF
+}
+
+_tsv_abort_registry_rebase() {
+    _ta_dir=$1
+    _ta_git_dir=$(git -C "$_ta_dir" rev-parse --absolute-git-dir) || return 1
+    if [ -d "$_ta_git_dir/rebase-merge" ] || [ -d "$_ta_git_dir/rebase-apply" ]; then
+        git -C "$_ta_dir" rebase --abort
+    fi
+}
+
+_tsv_registry_rebase() {
+    _tr_dir=$1
+    if git -C "$_tr_dir" pull --rebase origin main; then
+        return 0
+    fi
+
+    _tr_conflicts=$(git -C "$_tr_dir" diff --name-only --diff-filter=U)
+    if [ "$_tr_conflicts" != "repos.tsv" ]; then
+        _tsv_abort_registry_rebase "$_tr_dir"
+        return 1
+    fi
+
+    if ! _tsv_merge_unmerged "$_tr_dir"; then
+        _tsv_abort_registry_rebase "$_tr_dir"
+        return 1
+    fi
+    git -C "$_tr_dir" add repos.tsv || {
+        _tsv_abort_registry_rebase "$_tr_dir"
+        return 1
+    }
+    GIT_EDITOR=true git -C "$_tr_dir" rebase --continue
+}
+
 _tsv_publish() {
     _p_msg="$1"
     _p_dir="$(dirname "$TSV")"
     [ -d "$_p_dir/.git" ] || return 0
     info "cmd: git -C \"$_p_dir\" add repos.tsv && commit && push origin main"
-    # --no-verify: programmatic commit of a single registry file (repos.tsv)
-    # on main, during an administrative ut command. Same legitimate case as
-    # the initial README commit in cmd_new; the global pre-commit hook blocks
-    # direct commits on main by design, but that policy targets development
-    # commits, not ut's own registry self-update.
-    if git -C "$_p_dir" add repos.tsv \
-        && git -C "$_p_dir" commit --no-verify -m "chore(ut): $_p_msg" \
-        && git -C "$_p_dir" push origin main; then
-        ok "repos.tsv pushed to origin"
-    else
-        err "repos.tsv push failed -- see error above; push manually: git -C \"$_p_dir\" push origin main"
-        _tsv_reload
+    # --no-verify: programmatic commit of a single registry update on main.
+    if ! git -C "$_p_dir" add repos.tsv \
+        || ! git -C "$_p_dir" commit --no-verify -m "chore(ut): $_p_msg"; then
+        err "repos.tsv commit failed"
         return 1
     fi
-    # Registry changed: rebuild the path cache so later lookups in the same
-    # process see the new rows.
+    if ! git -C "$_p_dir" push origin main; then
+        warn "registry push raced with another update; rebasing and retrying"
+        if ! _tsv_registry_rebase "$_p_dir"; then
+            err "repos.tsv could not be rebased onto origin/main"
+            return 1
+        fi
+        if ! git -C "$_p_dir" push origin main; then
+            err "repos.tsv retry push failed"
+            return 1
+        fi
+    fi
+    ok "repos.tsv pushed to origin"
     _tsv_reload
 }
 

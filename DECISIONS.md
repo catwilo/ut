@@ -5,6 +5,23 @@ Newest first. Add an entry whenever a non-obvious choice is made.
 
 ---
 
+## 2026-12-21 -- Merge concurrent registry row additions
+
+**Context.** Separate nodes can add different repositories at nearly the
+same time. Both updates append to repos.tsv; a normal push rejects the
+later one, and rebasing can conflict at the end of the file.
+
+**Decision.** Registry publication retries after a rejected push by rebasing
+onto origin/main. If repos.tsv conflicts, merge rows by repository name with
+three-way semantics: distinct additions survive, identical edits coalesce,
+and different edits to the same row stop for manual repair.
+
+**Consequence.** Independent repo additions can converge without a global
+ut lock. A same-repo race stays visible and does not silently overwrite
+metadata.
+
+---
+
 ## 2026-11-30 -- Explicit node reservations on each repo's origin
 
 **Context.** Investigating or repairing one repo on multiple nodes can

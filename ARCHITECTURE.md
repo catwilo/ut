@@ -43,7 +43,8 @@ two systems are independent and share only the name.
 1. Resolve `$TSV` (from `$UT_HOME` or fallback to repo-local `repos.tsv`).
 2. Source every module in `lib-ut/` (order matters: `changelog` first
    because others call `log_change()`).
-3. Preflight the entire mutation scope against live origin locks; reads skip this.
+3. Preflight guarded mutations against live origin locks; reads, `new` and
+   `clone` skip this. Registry additions reconcile concurrent rows on push.
 4. Dispatch `$CMD` to the matching `cmd_*` function.
 
 ## Standard flow
@@ -66,8 +67,9 @@ two systems are independent and share only the name.
   `--no-verify` with a documented reason (ut's own registry self-update,
   first-ever commit on a fresh repo) bypasses it. See DECISIONS.
 - **`repos.tsv` changes propagate to nodes.** `ut clone` (auto-register),
-  `ut reconcile`, `ut delete`, `ut rename` call `_tsv_publish` which commits
-  and pushes repos.tsv so all nodes converge.
+  `ut reconcile`, `ut delete`, `ut rename` and `ut new` call `_tsv_publish`.
+  A rejected non-fast-forward push is rebased and retried; distinct repo rows
+  merge by name, while conflicting edits to the same row stop for manual repair.
 - **No task or website knowledge in ut.** No files under `ut/` should
   reference miko buckets, Netlify tokens, or Cloudflare tunnels.
 - **Destructive ops are explicit.** `ut delete` (GitHub), `ut unclone`

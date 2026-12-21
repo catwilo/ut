@@ -91,17 +91,21 @@ newer lock. Locks persist until explicitly released; there is no timeout.
 Use the current lock ID from `--status` for an intentional forced recovery
 when the original node is unavailable.
 
-Every modifying `ut` invocation checks its entire scope before starting.
+Modifying `ut` invocations check their entire scope before starting.
 Other nodes are blocked from branch, commit, ship, sync, push, run, removal,
 rename and registry edits for a locked repo. Sync/push also check ut itself;
-registry edits check the registry repo. The lock owner may distribute without
-releasing the reservation. Each remote worker verifies that the lock ID still
-matches before pulling or installing; other nodes cannot distribute a locked
-repo. An unlocked repo with a new lock appearing mid-distribution fails closed.
-An unreachable origin stops writes. Local reads (`status`, `diff`, `path`,
-`info`, `fetch`) remain available. Existing-clone checks in `clone` remain
-read-only; new clones can be read, but subsequent modifying commands are
-guarded. Local-only repos without an origin cannot use shared locks.
+registry edits check the registry repo. `ut new` and `ut clone` are
+lock-free: they add or read repository rows, and `_tsv_publish` rebases and
+merges distinct rows by repository name when concurrent pushes race. Different
+edits to the same row stop for manual repair. The lock owner may distribute
+without releasing the reservation. Each remote worker verifies that the lock
+ID still matches before pulling or installing; other nodes cannot distribute a
+locked repo. An unlocked repo with a new lock appearing mid-distribution fails
+closed. An unreachable origin stops guarded writes. Local reads (`status`,
+`diff`, `path`, `info`, `fetch`) remain available. Existing-clone checks in
+`clone` are read-only; new clones can be read, but subsequent modifying
+commands are guarded. Local-only repos without an origin cannot use shared
+locks.
 
 All participating nodes must run this ut version. The lock guards ut
 commands; it cannot stop an editor, direct Git commands, older ut versions,
