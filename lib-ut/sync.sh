@@ -388,12 +388,18 @@ cmd_commit() {
         && die "usage: ut commit <repo> <message> <path...>"
     _target="$(repo_dir "$_repo")"
     [ -e "$_target/.git" ] || die "$_repo not cloned at $_target"
-    _branch="$(git -C "$_target" rev-parse --abbrev-ref HEAD)"
+    _branch="$(git -C "$_target" symbolic-ref --quiet --short HEAD)" \
+        || die "cannot determine current branch"
     [ "$_branch" != "main" ] && [ "$_branch" != "master" ] \
         || die "refusing to commit directly on $_branch"
     shift 2
     git -C "$_target" add -A -- "$@" || die "staging failed"
-    git -C "$_target" diff --cached --quiet && die "no staged changes to commit"
+    if git -C "$_target" show-ref --verify --quiet "refs/heads/$_branch"; then
+        git -C "$_target" diff --cached --quiet && die "no staged changes to commit"
+    else
+        _staged=$(git -C "$_target" status --short -- "$@")
+        [ -n "$_staged" ] || die "no staged changes to commit"
+    fi
     git -C "$_target" commit -m "$_message" || die "commit failed"
     ok "$_repo committed on $_branch"
 }

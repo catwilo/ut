@@ -214,3 +214,19 @@ STUB
     # URL esperada lleva u.
     awk -F'\t' '$1=="clone"{print $3}' "$GIT_LOG" | grep -qx "git@github.com:u/myrepo.git"
 }
+
+
+@test "cmd_commit: creates the first commit on an unborn feature branch" {
+    local name=bootstrap
+    local path="$UNIX_TOOLKIT_TOOLS/$name"
+    _seed_tsv "$name" tool "fresh repository" active
+    git init -q -b feat/bootstrap "$path"
+    git -C "$path" config user.name test
+    git -C "$path" config user.email test@example.invalid
+    printf '# bootstrap\n' > "$path/README.md"
+
+    run "$UT_BIN" commit "$name" "docs: bootstrap first commit" README.md
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"committed on feat/bootstrap"* ]]
+    [ "$(git -C "$path" log -1 --format=%s)" = "docs: bootstrap first commit" ]
+}
