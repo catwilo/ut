@@ -81,3 +81,4 @@ gao	uncat	auto-registered	active	catwilo
 treetan	tool,cli,util	Poll and render filesystem tree changes	active	catwilo	/home/u/unix-toolkit-tools/treetan
 ck	uncat	auto-registered	active	gold-silver-copper	
 ppmermaid	cli,mermaid	CLI para editar y exportar diagramas Mermaid	active	catwilo
+misu	tool,cli,core	MPD server node manager and remote ncmpcpp access	active	catwilo	
