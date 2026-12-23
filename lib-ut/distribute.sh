@@ -125,7 +125,7 @@ Ship them with 'ut ship $_do_repo' before distributing."
         return 1
     fi
 
-    _published='' "$(git -C "$_target" ls-remote --exit-code --refs origin refs/heads/main)" || {
+    _published="$(git -C "$_target" ls-remote --exit-code --refs origin refs/heads/main)" || {
         err "$_do_repo: could not read published origin/main"
         return 1
     }
