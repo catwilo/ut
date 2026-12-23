@@ -62,7 +62,7 @@ _distribute_remote_cmd() {
     # Keep printf flat by computing HEAD and timestamp in the worker.
     if [ "$_drc_install" = "0" ]; then
         printf 'if [ -d "$HOME/.tasks" ]; then\n'
-        printf '  _ut_a="$(nina identity show 2>/dev/null | awk '"'"'NF == 2 {print $2; exit}'"'"')"\n'
+        printf '  _ut_a="$(nina status --with-id 2>/dev/null | awk '"'"'NR == 1 && NF >= 4 {print $1}'"'"')"\n'
         printf '  # No hostname fallback: a made-up alias (a, localhost) creates an\n'
         printf '  # orphan manifest no reader can match. Skip instead.\n'
         printf '  if [ -n "$_ut_a" ] && [ "$_ut_a" != "-" ]; then\n'

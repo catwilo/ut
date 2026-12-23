@@ -143,11 +143,10 @@ FAKE_NINA
 @test "remote manifest uses local identity only during delivery" {
     run _distribute_remote_cmd demo 0 expected
     [ "$status" -eq 0 ]
-    [[ "$output" == *'nina identity show'* ]]
-    [[ "$output" != *'nina status'* ]]
+    [[ "$output" == *'nina status --with-id'* ]]
 
     run _distribute_remote_cmd demo 1 expected
     [ "$status" -eq 0 ]
     [[ "$output" != *'nina status'* ]]
-    [[ "$output" != *'nina identity show'* ]]
+    [[ "$output" != *'nina status --with-id'* ]]
 }

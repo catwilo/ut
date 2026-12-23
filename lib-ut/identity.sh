@@ -1,5 +1,5 @@
 #!/bin/sh
-# Node identity comes from Ninas public interface.
+# Local identity comes from the first row of Nina status --with-id.
 
 _gen_uuid() {
     if [ -r /proc/sys/kernel/random/uuid ]; then
@@ -12,11 +12,13 @@ _gen_uuid() {
 }
 
 node_id() {
-    identity=$(nina identity show) || return 1
-    printf "%s\n" "${identity%% *}"
+    local status
+    status="$(nina status --with-id)" || return 1
+    printf '%s\n' "$status" | awk 'NR == 1 {for (i = 1; i <= NF; i++) if ($i ~ /^node_id=/) {sub(/^node_id=/, "", $i); print $i; exit}}'
 }
 
 node_alias() {
-    identity=$(nina identity show) || return 1
-    printf "%s\n" "${identity#* }"
+    local status
+    status="$(nina status --with-id)" || return 1
+    printf '%s\n' "$status" | awk 'NR == 1 && NF >= 4 {print $1}'
 }
