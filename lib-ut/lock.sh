@@ -59,25 +59,42 @@ _lock_guard_remote() {
 }
 
 # All callers pass a resolved path. Repos without origin are local-only.
+_lock_paths_overlap() {
+    local left="${1%/}" right="${2%/}"
+    [ "$left" = "$right" ] || [[ "$left" == "$right/"* || "$right" == "$left/"* ]]
+}
+
 _lock_guard_path() {
-    local repo="$1" path="$2" mode="${3:-owner}" url owner
+    local repo="$1" path="$2" mode="${3:-owner}" url refs oid body owner locked_path blocked=0
+    local -a ref_rows=()
     [ -e "$path/.git" ] || return 0
     url=$(_lock_origin "$path") || { err "$repo: cannot resolve origin"; return 1; }
     [ -n "$url" ] || return 0
-    _lock_read "$path" "$url" || return 1
-    [ -n "$_lock_oid" ] || return 0
-    owner=$(_lock_owner)
-    if { [ "$mode" = owner ] || [ "$mode" = distribute ]; } \
-        && [ "$owner" = "$(node_id)" ]; then
-        if [ "$mode" = distribute ]; then
-            UT_DISTRIBUTE_LOCK_OID="$_lock_oid"
-            export UT_DISTRIBUTE_LOCK_OID
+    refs=$(git ls-remote --refs "$url" 'refs/tags/ut-work-lock*') || {
+        err 'cannot verify remote lock; refusing mutation'; return 1;
+    }
+    [ -n "$refs" ] || return 0
+    mapfile -t ref_rows <<< "$refs"
+    for row in "${ref_rows[@]}"; do
+        oid=${row%%$'\t'*}
+        git -C "$path" fetch --no-tags --no-write-fetch-head "$url" "$oid" || return 1
+        body=$(git -C "$path" cat-file tag "$oid") || return 1
+        body=${body#*$'\n\n'}
+        [[ "$body" == owner=* ]] || { err 'invalid remote lock; refusing mutation'; return 1; }
+        locked_path=$(printf '%s\n' "$body" | sed -n 's/^path=//p' | head -n 1)
+        [ -n "$locked_path" ] || locked_path=.
+        _lock_paths_overlap "$path" "$locked_path" || continue
+        owner=$(printf '%s\n' "$body" | sed -n '1s/^owner=//p')
+        if { [ "$mode" = owner ] || [ "$mode" = distribute ]; } && [ "$owner" = "$(node_id)" ]; then
+            if [ "$mode" = distribute ]; then UT_DISTRIBUTE_LOCK_OID="$oid"; export UT_DISTRIBUTE_LOCK_OID; fi
+            continue
         fi
-        return 0
-    fi
-    _lock_report "$repo" >&2
-    err "$repo: blocked; only the lock owner may modify or distribute it"
-    return 1
+        _lock_oid=$oid _lock_body=$body
+        _lock_report "$repo" >&2
+        err "$repo: blocked by overlapping lock at $locked_path"
+        blocked=1
+    done
+    [ "$blocked" -eq 0 ]
 }
 
 # Report only matching refs. The per-repo status command reads tag metadata.
