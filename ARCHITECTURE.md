@@ -123,8 +123,8 @@ the transport**.
 Flow:
 
 1. Ut pins origin/main through sync-core, fast-forwards a clean local main if
-   needed, and reads one Nina status snapshot for the local alias and remote
-   transport inventory. Both distribution phases reuse that inventory.
+   needed, and reads one `nina status --with-id` snapshot for the lock owner
+   check, local alias, and remote targets. Both phases reuse that inventory.
 2. Every remote worker verifies the lock and settles a clean checkout on
    that exact revision through sync-core. Ut rechecks origin and local HEAD.
 3. Optional installation runs only after the code delivery passes, first

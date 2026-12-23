@@ -80,7 +80,7 @@ _lock_guard_path() {
     [ -n "$_lock_oid" ] || return 0
     owner=$(_lock_owner)
     if { [ "$mode" = owner ] || [ "$mode" = distribute ]; } \
-        && [ "$owner" = "$(node_id)" ]; then
+        && [ "$owner" = "${_UT_NINA_LOCAL_ID:-$(node_id)}" ]; then
         if [ "$mode" = distribute ]; then
             UT_DISTRIBUTE_LOCK_OID="$_lock_oid"
             export UT_DISTRIBUTE_LOCK_OID

@@ -153,6 +153,14 @@ print_help() {
 # y todos ellos leen o escriben repos.tsv.
 [ -f "$TSV" ] || die "repos.tsv not found at $TSV"
 
+# Distribution needs both the lock owner ID and the target inventory.
+# Ask Nina once, before lock preflight, and reuse the same snapshot later.
+if [ "$CMD" = distribute ]; then
+    _UT_NINA_STATUS="$(NINA_STATUS_TRANSPORT=1 nina status --with-id)" || exit 1
+    _UT_NINA_LOCAL_ID="$(printf '%s\n' "$_UT_NINA_STATUS" | awk 'NR == 1 {for (i = 1; i <= NF; i++) if ($i ~ /^node_id=/) {sub(/^node_id=/, "", $i); print $i; exit}}')"
+    [ -n "$_UT_NINA_LOCAL_ID" ] || die 'nina status did not provide the local node ID'
+fi
+
 _lock_preflight "$CMD" "$@" || exit 1
 
 case "$CMD" in

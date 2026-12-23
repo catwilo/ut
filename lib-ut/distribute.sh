@@ -138,7 +138,7 @@ Ship them with 'ut ship $_do_repo' before distributing."
 
     # Freeze the transport inventory before any delivery or installation.
     local _inventory _snapshot _phase _latest _lock _local_alias
-    _inventory="$(NINA_STATUS_TRANSPORT=1 nina status)" || return 1
+    _inventory="${_UT_NINA_STATUS:-$(NINA_STATUS_TRANSPORT=1 nina status --with-id)}" || return 1
     _local_alias="$(printf '%s\n' "$_inventory" | awk 'NR == 1 && NF >= 4 && $1 != "-" {print $1}')"
     [ -n "$_local_alias" ] || { err "cannot identify the local alias"; return 1; }
     _snapshot="$(printf '%s\n' "$_inventory" | awk 'NR > 1 && NF >= 4 && $1 !~ /^\[/ {print}')"

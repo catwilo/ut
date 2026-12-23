@@ -13,8 +13,11 @@ setup() {
     export MACHINE_SEED="$BATS_TEST_TMPDIR/seed"
     printf 'node-one\n' > "$MACHINE_SEED"
     . "$LIB_UT/identity.sh"
+    export NINA_CALLS="$BATS_TEST_TMPDIR/nina-calls"
     nina() {
+        printf '%s\n' "$*" >> "$NINA_CALLS"
         case "$1 $2" in
+            "status --with-id") printf 'node-one-alias 10.0.0.2 u 22 computador debian node_id=%s\n' "$(cat "$MACHINE_SEED")" ;;
             "identity show") printf "%s node-one-alias\n" "${NINA_TEST_ID:-$(cat "$MACHINE_SEED")}" ;;
             "identity alias") local calls; calls=$(cat "$NINA_ALIAS_CALLS"); printf '%s\n' "$((${calls:-0} + 1))" > "$NINA_ALIAS_CALLS"; awk -v id="$3" 'BEGIN { RS=""; FS="\n" } { alias=""; owner=""; for (i=1;i<=NF;i++) { if (index($i,"alias: ")==1) alias=substr($i,8); if (index($i,"node_id: ")==1) owner=substr($i,10) } if (owner==id) { print alias; exit } }' "$NODES_DB" ;;
         esac
@@ -380,4 +383,14 @@ STUB
     run _lock_preflight clone owner/repo
     [ "$status" -eq 0 ]
     [ -z "$output" ]
+}
+
+@test "locked distribute reuses one Nina status for ownership and targets" {
+    cmd_lock project repair
+    : > "$NINA_CALLS"
+    run _ut distribute project
+    [ "$status" -ne 0 ]
+    [[ "$output" == *'sync-core is required'* ]]
+    [ "$(wc -l < "$NINA_CALLS")" -eq 1 ]
+    [ "$(cat "$NINA_CALLS")" = 'status --with-id' ]
 }

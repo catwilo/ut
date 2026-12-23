@@ -123,8 +123,8 @@ _prepare_distribution_repo() {
     cat > "$BIN/nina" <<'FAKE_NINA'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$HOME/nina-calls"
-if [ "$*" = "status" ]; then
-    printf 'tx2 100.0.0.2 u 8022 celular android\n'
+if [ "$*" = "status --with-id" ]; then
+    printf 'tx2 100.0.0.2 u 8022 celular android node_id=local-test\n'
     printf 'db2 100.0.0.3 u 22 computador debian\n'
 else
     exit 9
@@ -137,7 +137,7 @@ FAKE_NINA
     run _distribute_one demo 1 auto
     [ "$status" -eq 0 ]
     [ "$(wc -l < "$HOME/nina-calls")" -eq 1 ]
-    [ "$(cat "$HOME/nina-calls")" = status ]
+    [ "$(cat "$HOME/nina-calls")" = 'status --with-id' ]
 }
 
 @test "remote manifest uses local identity only during delivery" {
