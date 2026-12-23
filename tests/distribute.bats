@@ -98,3 +98,21 @@ _prepare_distribution_repo() {
     [[ "$output" == *"changed during distribution"* ]]
     [ ! -e "$HOME/install-ran" ]
 }
+
+@test "distribution refuses abandoned staging branches before contacting nodes" {
+    local dir remote
+    dir="$(_seed_clone staged)"
+    _seed_tsv staged tool test active
+    _reload_cache
+    git init -q --bare "$HOME/origin.git"
+    remote="$HOME/origin.git"
+    git -C "$dir" remote add origin "$remote"
+    git -C "$dir" push -q -u origin main
+    git -C "$dir" push origin HEAD:refs/heads/sync-staging/old/peer
+    nya() { return 99; }
+
+    run _distribute_one staged 0 auto
+
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"abandoned sync-staging branches"* ]]
+}

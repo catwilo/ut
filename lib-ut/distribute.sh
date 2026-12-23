@@ -116,7 +116,16 @@ _distribute_one() {
 Ship them with 'ut ship $_do_repo' before distributing."
     fi
 
-    _published="$(git -C "$_target" ls-remote --exit-code --refs origin refs/heads/main)" || {
+    _staging_branches="$(git -C "$_target" ls-remote --heads origin 'refs/heads/sync-staging/*')" || {
+        err "$_do_repo: could not inspect remote staging branches"
+        return 1
+    }
+    if [ -n "$_staging_branches" ]; then
+        err "$_do_repo has abandoned sync-staging branches; run its sync/distribute command to clean them"
+        return 1
+    fi
+
+    _published='' "$(git -C "$_target" ls-remote --exit-code --refs origin refs/heads/main)" || {
         err "$_do_repo: could not read published origin/main"
         return 1
     }
