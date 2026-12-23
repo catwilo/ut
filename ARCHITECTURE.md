@@ -59,7 +59,8 @@ two systems are independent and share only the name.
 ## Invariants
 
 - **`main` is always the merge target.** `ut ship` rebases onto
-  `origin/main`, merges there, pushes, deletes the source branch. No
+  `origin/main` when needed, preserving existing merge history when the branch
+  already includes origin/main. It fast-forwards main, pushes, deletes the source branch. No
   other branch is ever a merge target for ship.
 - **Distribute only after shipping.** Before any local install or remote fan-out,
   ut checks branch refs through sync-core and refuses while a branch besides main remains locally or on origin.

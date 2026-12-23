@@ -5,6 +5,22 @@ Newest first. Add an entry whenever a non-obvious choice is made.
 
 ---
 
+## 2026-12-23 -- Reject scoped reservations during whole-repo operations
+
+**Context.** A development branch discovered path-scoped lock refs, but compared
+the absolute checkout path with a repository-relative reservation. This could
+skip the existing repository-wide lock.
+
+**Decision.** Whole-repository commands and distribution check all reservation
+refs. The existing canonical reservation protocol continues to govern ownership.
+Additional scoped refs block mutations until their acquisition, release, and
+delivery protocol is implemented consistently across nodes.
+
+**Consequence.** The existing repository-wide reservation remains effective and
+a newly appearing scoped reservation stops delivery before installation.
+
+---
+
 ## 2026-12-21 -- Merge concurrent registry row additions
 
 **Context.** Separate nodes can add different repositories at nearly the

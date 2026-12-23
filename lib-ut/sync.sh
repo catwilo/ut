@@ -356,9 +356,11 @@ cmd_ship() {
     [ -e "$_target/.git" ] || die "$_repo not cloned at $_target"
     _branch=$(git -C "$_target" rev-parse --abbrev-ref HEAD)
     [ "$_branch" = "main" ] && die "already on main — nothing to ship"
-    info "rebasing $_branch onto origin/main..."
     git -C "$_target" fetch origin || die "fetch failed"
-    git -C "$_target" rebase origin/main || die "rebase failed — resolve conflicts then re-run"
+    if ! git -C "$_target" merge-base --is-ancestor origin/main HEAD; then
+        info "rebasing $_branch onto origin/main..."
+        git -C "$_target" rebase origin/main || die "rebase failed — resolve conflicts then re-run"
+    fi
     info "merging $_branch -> main..."
     git -C "$_target" checkout main || die "checkout main failed"
     git -C "$_target" merge "$_branch" --ff-only || die "merge failed"

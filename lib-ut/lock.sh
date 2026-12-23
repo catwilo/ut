@@ -14,9 +14,16 @@ _lock_origin() {
 _lock_read() {
     local path="$1" url="$2" rows
     _lock_oid=''; _lock_body=''
-    rows=$(git ls-remote --refs "$url" "$UT_LOCK_REF") || {
+    rows=$(git ls-remote --refs "$url" "$UT_LOCK_REF*") || {
         err 'cannot verify remote lock; refusing mutation'; return 1;
     }
+    # All current mutations span the repository. A scoped reservation must
+    # block them until the same scoped protocol exists on every node.
+    if [[ -n "$rows" && "${rows#*$'\t'}" != "$UT_LOCK_REF" ]]; then
+        err "blocked by path-scoped reservation; whole-repository lock required"
+        printf '%s\n' "$rows" >&2
+        return 1
+    fi
     _lock_oid=${rows%%$'\t'*}
     [ -n "$_lock_oid" ] || return 0
     git -C "$path" fetch --no-tags --no-write-fetch-head "$url" "$_lock_oid" || return 1
@@ -52,7 +59,7 @@ _lock_report() {
 # entry either. It cannot inspect the tag object, so any reservation blocks.
 _lock_guard_remote() {
     local repo="$1" url="$2" rows
-    rows=$(git ls-remote --refs "$url" "$UT_LOCK_REF") || {
+    rows=$(git ls-remote --refs "$url" "$UT_LOCK_REF*") || {
         err 'cannot verify remote lock; refusing mutation'; return 1;
     }
     [ -z "$rows" ] || { err "$repo: blocked by remote lock $rows"; return 1; }

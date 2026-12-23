@@ -195,6 +195,24 @@ _other_node() { printf 'node-two\n' > "$MACHINE_SEED"; }
     [[ "$output" == *blocked* ]]
 }
 
+@test "lock: scoped reservations block whole-repository mutations and distribution" {
+    cmd_lock project repair
+    local path="$UNIX_TOOLKIT_TOOLS/project" oid
+    oid=$(git --git-dir="$REMOTE" rev-parse "$UT_LOCK_REF")
+    git -C "$path" push "$REMOTE" "$oid:$UT_LOCK_REF-path-test"
+    run _lock_guard_path project "$path"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *'blocked by path-scoped reservation'* ]]
+    run _lock_guard_path project "$path" distribute
+    [ "$status" -ne 0 ]
+    run _lock_guard_remote project "$REMOTE"
+    [ "$status" -ne 0 ]
+    git -C "$path" push "$REMOTE" ":$UT_LOCK_REF"
+    run cmd_lock project repair
+    [ "$status" -ne 0 ]
+    [[ "$output" == *'blocked by path-scoped reservation'* ]]
+}
+
 @test "lock: unreachable origin fails closed while local reads remain available" {
     git -C "$UNIX_TOOLKIT_TOOLS/project" remote set-url origin "$REMOTE-missing"
     run _ut branch project fix/test
@@ -245,6 +263,28 @@ _other_node() { printf 'node-two\n' > "$MACHINE_SEED"; }
     [ "$status" -eq 0 ]
 }
 
+@test "ship preserves integrated history when origin main is already included" {
+    local project="$UNIX_TOOLKIT_TOOLS/project" side merged
+    git -C "$project" switch -c side
+    printf 'side\n' > "$project/side.txt"
+    git -C "$project" add side.txt
+    git -C "$project" commit -m side
+    side=$(git -C "$project" rev-parse HEAD)
+    git -C "$project" switch -c integration main
+    printf 'integration\n' > "$project/README.md"
+    git -C "$project" add README.md
+    git -C "$project" commit -m integration
+    git -C "$project" merge --no-ff side -m "integrate side"
+    printf 'resolved\n' > "$project/README.md"
+    git -C "$project" add README.md
+    git -C "$project" commit --amend --no-edit
+    merged=$(git -C "$project" rev-parse HEAD)
+    run _ut ship project
+    [ "$status" -eq 0 ]
+    [ "$(git --git-dir="$REMOTE" rev-parse main)" = "$merged" ]
+    git --git-dir="$REMOTE" merge-base --is-ancestor "$side" main
+}
+
 @test "lock: entire bulk scope checked before running on an unlocked repo" {
     _seed_tsv other core d active
     _seed_clone other >/dev/null
@@ -290,6 +330,13 @@ STUB
     [ "$status" -ne 0 ]
     [[ "$output" == *'origin/main changed'* ]]
     [ ! -e "$HOME/installer-ran" ]
+    git -C "$project" push "$REMOTE" "$lock_oid:$UT_LOCK_REF-path-test"
+    worker=$(_distribute_remote_cmd project 1 "$expected" "$lock_oid")
+    run bash -c "$worker"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *'repo lock changed'* ]]
+    [ ! -e "$HOME/installer-ran" ]
+    git -C "$project" push "$REMOTE" ":$UT_LOCK_REF-path-test"
     worker=$(_distribute_remote_cmd project 1 "$expected" "$lock_oid")
     run bash -c "$worker"
     [ "$status" -eq 0 ]

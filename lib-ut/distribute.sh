@@ -43,10 +43,9 @@ _distribute_remote_cmd() {
     printf '    rpath="$(ut path %s)"\n' "$_drc_repo"
     printf 'fi\n'
     printf 'cd "$rpath"\n'
-    printf '_ut_lock="$(git ls-remote --refs origin refs/tags/ut-work-lock)"\n'
+    printf '_ut_lock="$(git ls-remote --refs origin "refs/tags/ut-work-lock*")"\n'
     if [ -n "$_drc_lock_oid" ]; then
-        printf '_ut_lock_oid="$(printf "%%s" "$_ut_lock" | cut -f1)"\n'
-        printf '[ "$_ut_lock_oid" = "%s" ] || { echo "repo lock changed; refusing distribution" >&2; exit 1; }\n' "$_drc_lock_oid"
+        printf '[ "$_ut_lock" = "$(printf "%%s\\trefs/tags/ut-work-lock" "%s")" ] || { echo "repo lock changed; refusing distribution" >&2; exit 1; }\n' "$_drc_lock_oid"
     else
         printf '[ -z "$_ut_lock" ] || { echo "repo locked; refusing distribution" >&2; exit 1; }\n'
     fi
@@ -146,6 +145,10 @@ Ship them with 'ut ship $_do_repo' before distributing."
         return 1
     fi
 
+    local _expected_lock=""
+    if [ -n "${UT_DISTRIBUTE_LOCK_OID:-}" ]; then
+        _expected_lock="$(printf '%s\trefs/tags/ut-work-lock' "$UT_DISTRIBUTE_LOCK_OID")"
+    fi
     for _phase in 0 1; do
         if [ "$_phase" = 1 ]; then
             [ "$_do_install" = 1 ] || break
@@ -168,8 +171,8 @@ Ship them with 'ut ship $_do_repo' before distributing."
             }
         fi
         _latest="$(source "$_core" && sc_main_revision "$_target")" || return 1
-        _lock="$(git -C "$_target" ls-remote --refs origin refs/tags/ut-work-lock)" || return 1
-        if [ "${_lock%%$'\t'*}" != "${UT_DISTRIBUTE_LOCK_OID:-}" ] ||
+        _lock="$(git -C "$_target" ls-remote --refs origin "refs/tags/ut-work-lock*")" || return 1
+        if [ "$_lock" != "$_expected_lock" ] ||
             [ "$_latest" != "$_published" ] ||
             [ "$(git -C "$_target" rev-parse HEAD)" != "$_published" ] ||
             [ -n "$(git -C "$_target" status --porcelain)" ]; then
