@@ -8,8 +8,8 @@
 # Modelo:
 #   ut distribute <repo> [--install] [--mix|--quiet|--panes]
 #     -> arma el comando remoto por repo
-#     -> corre install.sh local si --install
-#     -> invoca: nya run [--mode M] @all -- "<comando>"
+#     -> fija el inventario y verifica todos los checkouts
+#     -> instala local y remoto solo despues de verificar la entrega
 #
 # Lo que queda en ut (politica):
 #   - que es "install": bash install.sh en el root del repo.
@@ -54,7 +54,7 @@ _distribute_remote_cmd() {
     printf '[ "$_ut_branch" = main ] || { echo "distribution requires checked-out main" >&2; exit 1; }\n'
     printf '_ut_core="$(ut path sync-core)/lib-sync-core/sync.sh"\n'
     printf '[ -r "$_ut_core" ] || { echo "sync-core is required but missing at $_ut_core; rerun nodorin bootstrap or install sync-core with ut, then retry" >&2; exit 1; }\n'
-    printf '_ut_h="$(bash -c '\'' . "$1" && sc_settle "$2" main'\'' _ "$_ut_core" "$rpath")"\n'
+    printf '_ut_h="$(bash -c '\'' . "$1" && sc_settle "$2" main "" all "$3"'\'' _ "$_ut_core" "$rpath" "%s")" || { echo "origin/main changed or checkout could not settle; retry" >&2; exit 1; }\n' "$_drc_commit"
     printf '[ "$_ut_h" = "%s" ] || { echo "origin/main changed during distribution; retry" >&2; exit 1; }\n' "$_drc_commit"
     # Record this node's post-pull HEAD in its own .ut-nodes/<alias>.tsv.
     # Inline (no new ut subcommand): resolves alias from the node's own
@@ -86,13 +86,14 @@ _distribute_remote_cmd() {
         printf '        bash install.sh\n'
         printf '    fi\n'
         printf 'fi\n'
+        printf '[ "$(git rev-parse HEAD)" = "%s" ] && [ -z "$(git status --porcelain)" ] || { echo "checkout changed during install" >&2; exit 1; }\n' "$_drc_commit"
     fi
 }
 
 # ---------------------------------------------------------------------------
 # _distribute_one <repo> <install:0|1> <mode>
-#   Corre install.sh local si --install y delega el trabajo remoto a nya.
-#   Ut confia en el rc agregado de nya: 0 si todos OK, 1 si alguno fallo.
+#   Verifica un commit en todos los nodos antes de instalar.
+#   Mantiene el inventario fijo y comprueba origin despues de cada fase.
 # ---------------------------------------------------------------------------
 _distribute_one() {
     _do_repo="$1" _do_install="$2" _do_mode="$3"
@@ -126,68 +127,61 @@ Ship them with 'ut ship $_do_repo' before distributing."
         return 1
     fi
 
-    if [ "$_do_install" = "1" ]; then
-        _checkout="$(git -C "$_target" symbolic-ref --quiet --short HEAD)" || _checkout=""
-        _dirty="$(git -C "$_target" status --porcelain)" || return 1
-        if [ "$_checkout" != main ] || [ -n "$_dirty" ]; then
-            err "$_do_repo: local installation requires a clean main checkout"
-            return 1
-        fi
-        if [ -f "$_target/install.sh" ]; then
-            info "cmd: bash \"$_target/install.sh\""
-            info "running install.sh on local..."
-            if ! bash "$_target/install.sh"; then
-                err "$_do_repo  local install.sh failed"
-                return 1
-            fi
-            ok "local install complete"
-        else
-            warn "no install.sh for $_do_repo, skipping local install"
-        fi
-    fi
-
-    _remote_cmd="$(_distribute_remote_cmd "$_do_repo" "$_do_install" "$_published" "${UT_DISTRIBUTE_LOCK_OID:-}")"
-
-    # Nina identifies the local node as the first valid status row. Nya's
-    # default @all source is remote-only; verify that source before delivery.
-    _local_alias="$(nina status 2>/dev/null | awk 'NF >= 4 && $1 !~ /^\[/ { print $1; exit }')" || return 1
-    [ -n "$_local_alias" ] || { err "no se pudo identificar el alias local con nina status"; return 1; }
-    _remote_aliases="$(nina status --remote-only 2>/dev/null | awk 'NF >= 4 && $1 !~ /^\[/ { print $1 }')" || return 1
-    if printf '%s\n' "$_remote_aliases" | grep -Fxq "$_local_alias"; then
-        err "nina incluyó el nodo local ($_local_alias) entre los destinos; se canceló la distribución"
+    _checkout="$(git -C "$_target" symbolic-ref --quiet --short HEAD)" || _checkout=""
+    _dirty="$(git -C "$_target" status --porcelain)" || return 1
+    if [ "$_checkout" != main ] || [ -n "$_dirty" ]; then
+        err "$_do_repo: distribution requires a clean main checkout"
         return 1
     fi
-    if [ -z "$_remote_aliases" ]; then
-        info "$_do_repo · sin nodos remotos (local: $_local_alias)"
-        return 0
-    fi
-    info "$_do_repo · local: $_local_alias; destinos: $(printf '%s\n' "$_remote_aliases" | awk 'NF { printf "%s%s", (n++ ? ", " : ""), $0 }')"
 
-    # Delegar a nya. Si _do_mode=auto, no pasamos --mode: nya aplica su
-    # auto-deteccion (CLIPSO_ACTIVE + TMUX + TTY). Si el invocador fijo
-    # un modo explicito (--mix/--panes/--quiet), lo pasamos tal cual.
-    if [ "$_do_mode" = "auto" ]; then
-        info "distribute · $_do_repo"
-        if nya run @all -- "$_remote_cmd"; then
-            log_change "$_do_repo" "distribute"
-            if [ "$_do_install" = "1" ]; then
-                log_change "$_do_repo" "install"
-            fi
-            return 0
-        fi
-    else
-        info "distribute · $_do_repo (modo: $_do_mode)"
-        if nya run --mode "$_do_mode" @all -- "$_remote_cmd"; then
-            log_change "$_do_repo" "distribute"
-            if [ "$_do_install" = "1" ]; then
-                log_change "$_do_repo" "install"
-            fi
-            return 0
-        fi
+    # Freeze the transport inventory before any delivery or installation.
+    local _snapshot _phase _latest _lock
+    _local_alias="$(nina status | awk 'NF >= 4 && $1 !~ /^\[/ { print $1; exit }')" || return 1
+    [ -n "$_local_alias" ] || { err "cannot identify the local alias"; return 1; }
+    _snapshot="$(NINA_STATUS_TRANSPORT=1 nina status --remote-only)" || return 1
+    _remote_aliases="$(printf '%s\n' "$_snapshot" | awk 'NF >= 4 && $1 !~ /^\[/ { print $1 }')" || return 1
+    if printf '%s\n' "$_remote_aliases" | grep -Fxq "$_local_alias"; then
+        err "nina included the local alias in remote targets"
+        return 1
     fi
 
-    err "$_do_repo  distribute failed (nya reported non-zero)"
-    return 1
+    for _phase in 0 1; do
+        if [ "$_phase" = 1 ]; then
+            [ "$_do_install" = 1 ] || break
+            if [ -f "$_target/install.sh" ]; then
+                info "running install.sh on local..."
+                bash "$_target/install.sh" || { err "$_do_repo local install failed"; return 1; }
+                ok "local install complete"
+            else
+                warn "no install.sh for $_do_repo, skipping local install"
+            fi
+        fi
+        if [ -n "$_remote_aliases" ]; then
+            _remote_cmd="$(_distribute_remote_cmd "$_do_repo" "$_phase" "$_published" "${UT_DISTRIBUTE_LOCK_OID:-}")" || return 1
+            local -a _mode_args=()
+            [ "$_do_mode" = auto ] || _mode_args=(--mode "$_do_mode")
+            UT_DISTRIBUTE_TARGETS="$_snapshot" NYA_SOURCE_CMD='printenv UT_DISTRIBUTE_TARGETS' \
+                NYA_BUILTIN_GROUPS=1 nya run "${_mode_args[@]}" @all -- "$_remote_cmd" || {
+                err "$_do_repo distribution phase $_phase failed"
+                return 1
+            }
+        fi
+        _latest="$(git -C "$_target" ls-remote --exit-code --refs origin refs/heads/main)" || return 1
+        _lock="$(git -C "$_target" ls-remote --refs origin refs/tags/ut-work-lock)" || return 1
+        if [ "${_lock%%$'\t'*}" != "${UT_DISTRIBUTE_LOCK_OID:-}" ] ||
+            [ "${_latest%%$'\t'*}" != "$_published" ] ||
+            [ "$(git -C "$_target" rev-parse HEAD)" != "$_published" ] ||
+            [ -n "$(git -C "$_target" status --porcelain)" ]; then
+            err "$_do_repo changed during distribution; retry"
+            return 1
+        fi
+    done
+
+    log_change "$_do_repo" "distribute"
+    if [ "$_do_install" = 1 ]; then
+        log_change "$_do_repo" "install"
+    fi
+    return 0
 }
 
 # ---------------------------------------------------------------------------

@@ -149,8 +149,8 @@ through the `repo_dir` helper (lib-ut/query.sh).
 
     ut machines                ping all nodes
     ut machines diff           per-repo git state across nodes
-    ut distribute <repo>       pull repo on all reachable remote nodes
-    ut distribute --install <repo>  pull + run install.sh local and remote
+    ut distribute <repo>       verify one published revision on all active remote nodes
+    ut distribute --install <repo>  verify all checkouts, then run install.sh local and remote
 
 Distribute only after shipping the repo: ut refuses while any local branch besides
 main remains. Local main must match the published origin/main. Each target

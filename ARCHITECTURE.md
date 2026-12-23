@@ -121,17 +121,14 @@ the transport**.
 
 Flow:
 
-1. Ut reads the published origin/main commit and compares it with local
-   main. With --install it requires a clean main checkout and runs install.sh.
-2. The remote worker resolves the repo via ut path (falling back to clone)
-   and checks the lock. It loads sc_settle from the registered sync-core
-   checkout. The worker requires main, fast-forwards a clean checkout, and
-   verifies its HEAD against the published commit chosen by the caller
-   before recording it or invoking install.sh.
-3. Ut invokes `nya run [--mode M] @all -- "<remote cmd>"`. Nya resolves
-   the target list (excluding the local node), picks the display mode
-   from context, and returns the aggregate exit code.
-4. Ut logs the change via `log_change` on success.
+1. Ut requires a clean local main at the published origin/main commit and
+   freezes the remote transport inventory.
+2. Every remote worker verifies the lock and settles a clean checkout on
+   that exact revision through sync-core. Ut rechecks origin and local HEAD.
+3. Optional installation runs only after the code delivery passes, first
+   locally and then on the same remote inventory. Workers recheck the
+   revision and lock before installing.
+4. Ut checks origin and the local checkout again and records success.
 
 What lives in nya (see its own ARCHITECTURE.md): parallel fan-out,
 warm-up of SSH multiplex, per-worker `.log` + `.rc` protocol, Ctrl-C in

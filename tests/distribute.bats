@@ -53,3 +53,48 @@ setup() {
     [[ "$output" == *"ut ship blocked"* ]]
     [ ! -e "$HOME/install-ran" ]
 }
+
+_prepare_distribution_repo() {
+    local dir
+    dir="$(_seed_clone demo)"
+    _seed_tsv demo tool test active
+    _reload_cache
+    git init -q --bare "$HOME/origin.git"
+    git -C "$dir" remote add origin "$HOME/origin.git"
+    printf '#!/bin/bash\n: > "$HOME/install-ran"\n' > "$dir/install.sh"
+    git -C "$dir" add install.sh
+    git -C "$dir" commit -qm installer
+    git -C "$dir" push -q origin main
+}
+
+@test "distribution settles fixed targets before any installation" {
+    _prepare_distribution_repo
+    nya() {
+        [[ "$UT_DISTRIBUTE_TARGETS" == *db2* ]] || return 1
+        [[ "$NYA_SOURCE_CMD" == 'printenv UT_DISTRIBUTE_TARGETS' ]] || return 1
+        if [[ "$*" == *"bash install.sh"* ]]; then
+            [ -e "$HOME/install-ran" ] || return 1
+            [ -e "$HOME/settled" ] || return 1
+            : > "$HOME/remote-install"
+        else
+            [ ! -e "$HOME/install-ran" ] || return 1
+            : > "$HOME/settled"
+        fi
+    }
+    run _distribute_one demo 1 auto
+    [ "$status" -eq 0 ]
+    [ -e "$HOME/remote-install" ]
+}
+
+@test "distribution refuses to install after origin advances during settling" {
+    _prepare_distribution_repo
+    nya() {
+        local dir="$UNIX_TOOLKIT_TOOLS/demo"
+        git -C "$dir" commit --allow-empty -qm concurrent
+        git -C "$dir" push -q origin main
+    }
+    run _distribute_one demo 1 auto
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"changed during distribution"* ]]
+    [ ! -e "$HOME/install-ran" ]
+}
