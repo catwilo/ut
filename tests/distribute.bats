@@ -117,3 +117,37 @@ _prepare_distribution_repo() {
     [ "$status" -ne 0 ]
     [[ "$output" == *"abandoned sync-staging branches"* ]]
 }
+
+@test "distribution reads Nina inventory once for both phases" {
+    _prepare_distribution_repo
+    cat > "$BIN/nina" <<'FAKE_NINA'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$HOME/nina-calls"
+if [ "$*" = "status" ]; then
+    printf 'tx2 100.0.0.2 u 8022 celular android\n'
+    printf 'db2 100.0.0.3 u 22 computador debian\n'
+else
+    exit 9
+fi
+FAKE_NINA
+    chmod +x "$BIN/nina"
+    nya() {
+        [[ "$UT_DISTRIBUTE_TARGETS" == *db2* ]]
+    }
+    run _distribute_one demo 1 auto
+    [ "$status" -eq 0 ]
+    [ "$(wc -l < "$HOME/nina-calls")" -eq 1 ]
+    [ "$(cat "$HOME/nina-calls")" = status ]
+}
+
+@test "remote manifest uses local identity only during delivery" {
+    run _distribute_remote_cmd demo 0 expected
+    [ "$status" -eq 0 ]
+    [[ "$output" == *'nina identity show'* ]]
+    [[ "$output" != *'nina status'* ]]
+
+    run _distribute_remote_cmd demo 1 expected
+    [ "$status" -eq 0 ]
+    [[ "$output" != *'nina status'* ]]
+    [[ "$output" != *'nina identity show'* ]]
+}

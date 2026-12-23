@@ -37,6 +37,7 @@ if [[ "${1:-}" == "status" ]]; then
         printf 'db2 100.0.0.3 u 22 computador debian\n'
     else
         printf 'tx2 100.0.0.2 u 8022 celular android\n'
+        printf 'db2 100.0.0.3 u 22 computador debian\n'
     fi
 fi
 exit 0

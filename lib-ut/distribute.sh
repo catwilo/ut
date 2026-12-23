@@ -57,21 +57,23 @@ _distribute_remote_cmd() {
     printf '_ut_h="$(bash -c '\'' . "$1" || exit 1; if declare -F sc_settle_pinned >/dev/null; then sc_settle_pinned "$2" main "$3"; else sc_settle "$2" main "" all "$3"; fi'\'' _ "$_ut_core" "$rpath" "%s")" || { echo "origin/main changed or checkout could not settle; retry" >&2; exit 1; }\n' "$_drc_commit"
     printf '[ "$_ut_h" = "%s" ] || { echo "origin/main changed during distribution; retry" >&2; exit 1; }\n' "$_drc_commit"
     # Record this node's post-pull HEAD in its own .ut-nodes/<alias>.tsv.
-    # Inline (no new ut subcommand): resolves alias from the node's own
-    # nina status and appends. Never fails the worker. The nested printf
-    # is kept flat by pre-computing HEAD and timestamp into shell vars.
-    printf 'if [ -d "$HOME/.tasks" ]; then\n'
-    printf '  _ut_a="$(nina status 2>/dev/null | sed -n 1p | cut -d" " -f1)"\n'
-    printf '  # No hostname fallback: a made-up alias (a, localhost) creates an\n'
-    printf '  # orphan manifest no reader can match. Skip instead.\n'
-    printf '  if [ -n "$_ut_a" ] && [ "$_ut_a" != "-" ]; then\n'
-    printf '    mkdir -p "$HOME/.tasks/.ut-nodes"\n'
-    printf '    _ut_t="$(date +%%s)"\n'
-    printf '    _ut_f="$HOME/.tasks/.ut-nodes/$_ut_a.tsv"\n'
-    printf '    [ -f "$_ut_f" ] && { awk -v r="%s" '"'"'$1 != r'"'"' "$_ut_f" > "$_ut_f.tmp" && mv -f "$_ut_f.tmp" "$_ut_f"; }\n' "$_drc_repo"
-    printf '    printf "%%s\\t%%s\\t%%s\\n" "%s" "$_ut_h" "$_ut_t" >> "$_ut_f" 2>/dev/null || true\n' "$_drc_repo"
-    printf '  fi\n'
-    printf 'fi\n'
+    # Resolve the node alias through Nina identity, without a fleet scan.
+    # Delivery records the commit; installation leaves that record intact.
+    # Keep printf flat by computing HEAD and timestamp in the worker.
+    if [ "$_drc_install" = "0" ]; then
+        printf 'if [ -d "$HOME/.tasks" ]; then\n'
+        printf '  _ut_a="$(nina identity show 2>/dev/null | awk '"'"'NF == 2 {print $2; exit}'"'"')"\n'
+        printf '  # No hostname fallback: a made-up alias (a, localhost) creates an\n'
+        printf '  # orphan manifest no reader can match. Skip instead.\n'
+        printf '  if [ -n "$_ut_a" ] && [ "$_ut_a" != "-" ]; then\n'
+        printf '    mkdir -p "$HOME/.tasks/.ut-nodes"\n'
+        printf '    _ut_t="$(date +%%s)"\n'
+        printf '    _ut_f="$HOME/.tasks/.ut-nodes/$_ut_a.tsv"\n'
+        printf '    [ -f "$_ut_f" ] && { awk -v r="%s" '"'"'$1 != r'"'"' "$_ut_f" > "$_ut_f.tmp" && mv -f "$_ut_f.tmp" "$_ut_f"; }\n' "$_drc_repo"
+        printf '    printf "%%s\\t%%s\\t%%s\\n" "%s" "$_ut_h" "$_ut_t" >> "$_ut_f" 2>/dev/null || true\n' "$_drc_repo"
+        printf '  fi\n'
+        printf 'fi\n'
+    fi
 
     if [ "$_drc_install" = "1" ]; then
         printf 'if [ -f install.sh ]; then\n'
@@ -97,7 +99,7 @@ _distribute_remote_cmd() {
 # ---------------------------------------------------------------------------
 _distribute_one() {
     _do_repo="$1" _do_install="$2" _do_mode="$3"
-    local _published _local_main _checkout _dirty _local_alias _remote_aliases
+    local _published _local_main _checkout _dirty _remote_aliases
 
     case "$_do_install" in 0|1) ;; *) die "_distribute_one: _do_install must be 0 or 1, got: $_do_install" ;; esac
     case "$_do_mode" in auto|mix|panes|quiet) ;; *) die "_distribute_one: _do_mode must be auto, mix, panes or quiet, got: $_do_mode" ;; esac
@@ -135,11 +137,12 @@ Ship them with 'ut ship $_do_repo' before distributing."
 
 
     # Freeze the transport inventory before any delivery or installation.
-    local _snapshot _phase _latest _lock
-    _local_alias="$(nina status | awk 'NF >= 4 && $1 !~ /^\[/ { print $1; exit }')" || return 1
+    local _inventory _snapshot _phase _latest _lock _local_alias
+    _inventory="$(NINA_STATUS_TRANSPORT=1 nina status)" || return 1
+    _local_alias="$(printf '%s\n' "$_inventory" | awk 'NR == 1 && NF >= 4 && $1 != "-" {print $1}')"
     [ -n "$_local_alias" ] || { err "cannot identify the local alias"; return 1; }
-    _snapshot="$(NINA_STATUS_TRANSPORT=1 nina status --remote-only)" || return 1
-    _remote_aliases="$(printf '%s\n' "$_snapshot" | awk 'NF >= 4 && $1 !~ /^\[/ { print $1 }')" || return 1
+    _snapshot="$(printf '%s\n' "$_inventory" | awk 'NR > 1 && NF >= 4 && $1 !~ /^\[/ {print}')"
+    _remote_aliases="$(printf '%s\n' "$_snapshot" | awk 'NF >= 4 { print $1 }')"
     if printf '%s\n' "$_remote_aliases" | grep -Fxq "$_local_alias"; then
         err "nina included the local alias in remote targets"
         return 1
