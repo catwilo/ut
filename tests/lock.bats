@@ -127,6 +127,12 @@ _other_node() { printf 'node-two\n' > "$MACHINE_SEED"; }
     [[ "$output" == *'created='* ]]
     [[ "$output" == *"owner="* ]]
     [[ "$output" == *"owner=node-one-alias"* ]]
+    [[ "$output" == *"owner_node=local"* ]]
+    _other_node
+    run cmd_lock --status project
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"owner_node=remote"* ]]
+    printf "node-one\n" > "$MACHINE_SEED"
     after=$(git -C "$UNIX_TOOLKIT_TOOLS/project" rev-parse HEAD)
     [ "$before" = "$after" ]
     [ -z "$(git -C "$UNIX_TOOLKIT_TOOLS/project" status --porcelain)" ]

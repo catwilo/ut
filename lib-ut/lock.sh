@@ -49,6 +49,11 @@ _lock_report() {
     alias=$(_lock_nina_alias "$(_lock_owner)")
     if [ -z "$alias" ]; then alias=$(_lock_alias); fi
     printf '  owner=%s\n' "${alias:-unknown node}"
+    if [ "$(_lock_owner)" = "$(node_id)" ]; then
+        printf '  owner_node=local\n'
+    else
+        printf '  owner_node=remote\n'
+    fi
     # Keep recovery details readable; nonce is internal acquisition data.
     printf '%s\n' "$_lock_body" | while IFS= read -r field; do
         case "$field" in created=*|reason=*) printf '  %s\n' "$field" ;; esac
