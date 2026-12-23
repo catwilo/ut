@@ -51,10 +51,11 @@ _distribute_remote_cmd() {
         printf '[ -z "$_ut_lock" ] || { echo "repo locked; refusing distribution" >&2; exit 1; }\n'
     fi
     printf '_ut_branch="$(git symbolic-ref --quiet --short HEAD)" || _ut_branch=""\n'
+    printf '[ "$(git for-each-ref --format="%%(refname:short)" refs/heads)" = main ] || { echo "close local branches before distribution" >&2; exit 1; }\n'
     printf '[ "$_ut_branch" = main ] || { echo "distribution requires checked-out main" >&2; exit 1; }\n'
     printf '_ut_core="$(ut path sync-core)/lib-sync-core/sync.sh"\n'
     printf '[ -r "$_ut_core" ] || { echo "sync-core is required but missing at $_ut_core; rerun nodorin bootstrap or install sync-core with ut, then retry" >&2; exit 1; }\n'
-    printf '_ut_h="$(bash -c '\'' . "$1" && sc_settle "$2" main "" all "$3"'\'' _ "$_ut_core" "$rpath" "%s")" || { echo "origin/main changed or checkout could not settle; retry" >&2; exit 1; }\n' "$_drc_commit"
+    printf '_ut_h="$(bash -c '\'' . "$1" || exit 1; if declare -F sc_settle_pinned >/dev/null; then sc_settle_pinned "$2" main "$3"; else sc_settle "$2" main "" all "$3"; fi'\'' _ "$_ut_core" "$rpath" "%s")" || { echo "origin/main changed or checkout could not settle; retry" >&2; exit 1; }\n' "$_drc_commit"
     printf '[ "$_ut_h" = "%s" ] || { echo "origin/main changed during distribution; retry" >&2; exit 1; }\n' "$_drc_commit"
     # Record this node's post-pull HEAD in its own .ut-nodes/<alias>.tsv.
     # Inline (no new ut subcommand): resolves alias from the node's own
@@ -116,32 +117,23 @@ _distribute_one() {
 Ship them with 'ut ship $_do_repo' before distributing."
     fi
 
-    _staging_branches="$(git -C "$_target" ls-remote --heads origin 'refs/heads/sync-staging/*')" || {
-        err "$_do_repo: could not inspect remote staging branches"
-        return 1
-    }
-    if [ -n "$_staging_branches" ]; then
-        err "$_do_repo has abandoned sync-staging branches; run its sync/distribute command to clean them"
-        return 1
-    fi
-
-    _published="$(git -C "$_target" ls-remote --exit-code --refs origin refs/heads/main)" || {
-        err "$_do_repo: could not read published origin/main"
-        return 1
-    }
-    _published="${_published%%$'\t'*}"
+    local _core="${SYNC_CORE_DIR:-$(repo_dir sync-core)}/lib-sync-core/sync.sh"
+    [ -r "$_core" ] || { err "sync-core is required: $_core"; return 1; }
+    _published="$(source "$_core" && sc_main_revision "$_target")" || return 1
     _local_main="$(git -C "$_target" rev-parse --verify refs/heads/main)" || return 1
-    if [ "$_local_main" != "$_published" ]; then
-        err "$_do_repo: local main differs from origin/main; sync or ship before distributing"
-        return 1
-    fi
-
     _checkout="$(git -C "$_target" symbolic-ref --quiet --short HEAD)" || _checkout=""
     _dirty="$(git -C "$_target" status --porcelain)" || return 1
     if [ "$_checkout" != main ] || [ -n "$_dirty" ]; then
         err "$_do_repo: distribution requires a clean main checkout"
         return 1
     fi
+    if [ "$_local_main" != "$_published" ]; then
+        [ "$(source "$_core" && sc_settle_pinned "$_target" main "$_published")" = "$_published" ] || {
+            err "$_do_repo: local main could not settle on origin/main; ship unpublished commits first"
+            return 1
+        }
+    fi
+
 
     # Freeze the transport inventory before any delivery or installation.
     local _snapshot _phase _latest _lock
@@ -175,10 +167,10 @@ Ship them with 'ut ship $_do_repo' before distributing."
                 return 1
             }
         fi
-        _latest="$(git -C "$_target" ls-remote --exit-code --refs origin refs/heads/main)" || return 1
+        _latest="$(source "$_core" && sc_main_revision "$_target")" || return 1
         _lock="$(git -C "$_target" ls-remote --refs origin refs/tags/ut-work-lock)" || return 1
         if [ "${_lock%%$'\t'*}" != "${UT_DISTRIBUTE_LOCK_OID:-}" ] ||
-            [ "${_latest%%$'\t'*}" != "$_published" ] ||
+            [ "$_latest" != "$_published" ] ||
             [ "$(git -C "$_target" rev-parse HEAD)" != "$_published" ] ||
             [ -n "$(git -C "$_target" status --porcelain)" ]; then
             err "$_do_repo changed during distribution; retry"

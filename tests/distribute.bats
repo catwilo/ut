@@ -5,6 +5,7 @@ load helpers
 
 setup() {
     setup_env
+    export SYNC_CORE_DIR="$BATS_TEST_DIRNAME/../../sync-core"
     # shellcheck source=/dev/null
     . "$LIB_UT/distribute.sh"
 }
