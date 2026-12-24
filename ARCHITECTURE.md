@@ -109,7 +109,9 @@ flags include `stash:N`, and the detailed report prints `git stash list` so
 the saved entries remain visible during handoff.
 
 Use `ut status --refresh [repo|--all]` when live data is needed. It fetches
-only cloned repos with an `origin`, checks GitHub only when authenticated,
+only cloned repos with an `origin`, fetching in batches of up to eight workers
+and collecting remote snapshots across up to eight repositories concurrently,
+replaying all diagnostics in repository order. It checks GitHub only when authenticated,
 and compares only nodes Nina currently marks active. `--remote` remains an
 alias for `--refresh`. It does not update `repos.tsv` or `.tasks`; those
 have their own explicit sync commands.

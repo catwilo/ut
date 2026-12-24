@@ -83,6 +83,69 @@ cmd_status() {
         info "use: ut status --refresh [repo|--all] for live checks"
     fi
 
+    # Fetch independent clones concurrently; replay every diagnostic in repo order.
+    if [ "$_status_refresh" -eq 1 ]; then
+        _fetch_jobs=0
+        while IFS= read -r repo; do
+            target="$(repo_dir "$repo")"
+            [ -e "$target/.git" ] || continue
+            mkdir -p "$_snap_dir/$repo"
+            (
+                if git -C "$target" remote get-url origin; then
+                    if git -C "$target" fetch --quiet origin; then
+                        touch "$_snap_dir/$repo/fetch-ok"
+                    fi
+                fi
+            ) > "$_snap_dir/$repo/fetch-log" 2>&1 &
+            _fetch_jobs=$((_fetch_jobs + 1))
+            if [ "$_fetch_jobs" -eq 8 ]; then
+                wait
+                _fetch_jobs=0
+            fi
+        done < <(repos_for_target "$_tag")
+        wait
+    fi
+
+    # Collect remote snapshots concurrently across independent repositories.
+    if [ "$_status_refresh" -eq 1 ] && [ -n "$_remote_nodes" ]; then
+        _node_jobs=0
+        while IFS= read -r repo; do
+            target="$(repo_dir "$repo")"
+            [ -f "$_snap_dir/$repo/fetch-ok" ] || continue
+            (
+                _remote_origin="$(git -C "$target" rev-parse --verify --quiet origin/main || true)"
+        if [ "$_status_refresh" -eq 1 ] && [ -n "$_remote_nodes" ]; then
+            while IFS=' ' read -r alias _ip _user _port _kind _os; do
+                [ -z "$alias" ] && continue
+                _mfs_tsv="$HOME/.tasks/.ut-nodes/$alias.tsv"
+                _mfs_last=""
+                [ -f "$_mfs_tsv" ] && _mfs_last="$(awk -F'\t' -v r="$repo" '$1==r{last=$2} END{print last}' "$_mfs_tsv")"
+                if [ -n "$_remote_origin" ] && [ -n "$_mfs_last" ] && [ "$_mfs_last" = "$_remote_origin" ]; then
+                    touch "$_snap_dir/$repo/$alias.manifest"
+                    continue
+                fi
+                info "cmd: nya $alias remote status for $repo"
+                _nya_raw="$(mktemp "${TMPDIR:-/tmp}/ut-status-node.XXXXXX")"
+                if nya -m mix "$alias" "remote_repo=\$(ut path '$repo') && cd \"\$remote_repo\" && git fetch --quiet origin && { git status --short; git branch -v --no-merged main; git log --oneline -5; }" < /dev/null > "$_nya_raw"; then
+                    sed "s/^\[$alias\] //" "$_nya_raw" > "$_snap_dir/$repo/$alias"
+                else
+                    sed "s/^\[$alias\] //" "$_nya_raw" > "$_snap_dir/$repo/$alias"
+                    : > "$_snap_dir/$repo/$alias.unreach"
+                fi
+                rm -f "$_nya_raw"
+            done <<< "$_remote_nodes"
+        fi
+
+            ) > "$_snap_dir/$repo/node-log" 2>&1 &
+            _node_jobs=$((_node_jobs + 1))
+            if [ "$_node_jobs" -eq 8 ]; then
+                wait
+                _node_jobs=0
+            fi
+        done < <(repos_for_target "$_tag")
+        wait
+    fi
+
     printf '%sRepositorios con incidencias%s\n' "$H" "$Z"
     repos_for_target "$_tag" | while IFS= read -r repo; do
         read -r _t _i < "$_tmp"
@@ -106,7 +169,8 @@ cmd_status() {
                     ;;
             esac
             info "cmd: git -C \"$target\" fetch --quiet origin"
-            if ! git -C "$target" fetch --quiet origin; then
+            cat "$_snap_dir/$repo/fetch-log"
+            if [ ! -f "$_snap_dir/$repo/fetch-ok" ]; then
                 _rem="$(git -C "$target" remote get-url origin || printf 'unknown')"
                 err "$repo  remote unreachable: $_rem"
                 printf '%s\tremote unreachable\n' "$repo" >> "$_problems_file"
@@ -198,32 +262,19 @@ cmd_status() {
             fi
         fi
 
-        if [ "$_status_refresh" -eq 1 ] && [ -n "$_remote_nodes" ]; then
-            while IFS=' ' read -r alias _ip _user _port _kind _os; do
-                [ -z "$alias" ] && continue
-                _mfs_tsv="$HOME/.tasks/.ut-nodes/$alias.tsv"
-                _mfs_last=""
-                [ -f "$_mfs_tsv" ] && _mfs_last="$(awk -F'\t' -v r="$repo" '$1==r{last=$2} END{print last}' "$_mfs_tsv")"
-                if [ -n "$_remote_origin" ] && [ -n "$_mfs_last" ] && [ "$_mfs_last" = "$_remote_origin" ]; then
-                    ok "  node $alias: in sync (manifest)"
-                    continue
-                fi
-                info "cmd: nya $alias remote status for $repo"
-                _nya_raw="$(mktemp "${TMPDIR:-/tmp}/ut-status-node.XXXXXX")"
-                if nya -m mix "$alias" "remote_repo=\$(ut path '$repo') && cd \"\$remote_repo\" && git fetch --quiet origin && { git status --short; git branch -v --no-merged main; git log --oneline -5; }" < /dev/null > "$_nya_raw"; then
-                    sed "s/^\[$alias\] //" "$_nya_raw" > "$_snap_dir/$repo/$alias"
-                else
-                    sed "s/^\[$alias\] //" "$_nya_raw" > "$_snap_dir/$repo/$alias"
-                    : > "$_snap_dir/$repo/$alias.unreach"
-                fi
-                rm -f "$_nya_raw"
-            done <<< "$_remote_nodes"
+        if [ -f "$_snap_dir/$repo/node-log" ]; then
+            cat "$_snap_dir/$repo/node-log"
         fi
 
         for _snap in "$_snap_dir/$repo"/*; do
             [ -f "$_snap" ] || continue
             _node="$(basename "$_snap")"
+            case "$_node" in fetch-log|fetch-ok|node-log) continue ;; esac
             [ "$_node" = "local" ] && continue
+            case "$_node" in
+                *.manifest) ok "  node ${_node%.manifest}: in sync (manifest)"; continue ;;
+                *.unreach) continue ;;
+            esac
             if [ -f "$_snap.unreach" ]; then
                 warn "  node $_node: unreachable"
                 continue
