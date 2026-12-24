@@ -82,3 +82,4 @@ treetan	tool,cli,util	Poll and render filesystem tree changes	active	catwilo	/ho
 ck	uncat	auto-registered	active	gold-silver-copper	
 ppmermaid	cli,mermaid	CLI para editar y exportar diagramas Mermaid	active	catwilo
 misu	tool,cli,core	MPD server node manager and remote ncmpcpp access	active	catwilo	
+vvm	tool	Virtual machine orchestration	active	catwilo	
