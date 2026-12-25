@@ -357,6 +357,12 @@ cmd_ship() {
     _branch=$(git -C "$_target" rev-parse --abbrev-ref HEAD)
     [ "$_branch" = "main" ] && die "already on main — nothing to ship"
     git -C "$_target" fetch origin || die "fetch failed"
+    _open_branches="$(git -C "$_target" branch --no-merged main --format='%(refname:short)')"
+    _open_branches="$(printf '%s\n' "$_open_branches" | while IFS= read -r _candidate; do
+        [ "$_candidate" = "$_branch" ] || [ -z "$_candidate" ] || printf '%s\n' "$_candidate"
+    done)"
+    [ -z "$_open_branches" ] || die "$_repo has other unmerged branches: $_open_branches
+Ship or remove them before shipping $_branch."
     if ! git -C "$_target" merge-base --is-ancestor origin/main HEAD; then
         info "rebasing $_branch onto origin/main..."
         git -C "$_target" rebase origin/main || die "rebase failed — resolve conflicts then re-run"

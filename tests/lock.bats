@@ -271,6 +271,26 @@ _other_node() { printf 'node-two\n' > "$MACHINE_SEED"; }
     [ "$status" -eq 0 ]
 }
 
+
+@test "ship blocks when another branch remains unmerged" {
+    local project="$UNIX_TOOLKIT_TOOLS/project"
+    git -C "$project" switch -c feature-current
+    printf 'current\\n' > "$project/current.txt"
+    git -C "$project" add current.txt
+    git -C "$project" commit -qm current
+    git -C "$project" switch main
+    git -C "$project" switch -c feature-orphan
+    printf 'orphan\\n' > "$project/orphan.txt"
+    git -C "$project" add orphan.txt
+    git -C "$project" commit -qm orphan
+    git -C "$project" switch feature-current
+    run _ut ship project
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"feature-orphan"* ]]
+    [[ "$(git -C "$project" branch --show-current)" == feature-current ]]
+    [ "$(git --git-dir="$REMOTE" rev-parse main)" = "$(git -C "$project" rev-parse main)" ]
+}
+
 @test "ship preserves integrated history when origin main is already included" {
     local project="$UNIX_TOOLKIT_TOOLS/project" side merged
     git -C "$project" switch -c side
@@ -287,6 +307,7 @@ _other_node() { printf 'node-two\n' > "$MACHINE_SEED"; }
     git -C "$project" add README.md
     git -C "$project" commit --amend --no-edit
     merged=$(git -C "$project" rev-parse HEAD)
+    git -C "$project" branch -d side
     run _ut ship project
     [ "$status" -eq 0 ]
     [ "$(git --git-dir="$REMOTE" rev-parse main)" = "$merged" ]
