@@ -8,7 +8,6 @@ mitsuwiki	tool,web,core	personal offline SPA wiki	active	catwilo
 minitools	util,core	small consolidated utility scripts	active	catwilo		
 audit-privacy	sec,core	privacy audit tool	active	catwilo		
 streaming	svc	streaming setup	active	catwilo		
-rsync-folder	util	rsync wrapper	active	catwilo		
 sftp-folder	util	sftp wrapper	active	catwilo		
 qemu-debian-mac	infra	QEMU Debian on Mac setup	active	catwilo		
 persistent-container-podman	infra	persistent podman containers	active	catwilo		
